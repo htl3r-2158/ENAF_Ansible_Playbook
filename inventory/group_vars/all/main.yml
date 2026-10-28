@@ -1,7 +1,7 @@
 ---
 opt_base: /opt
-stack_owner: laurin
-stack_group: laurin
+stack_owner: junioradmin
+stack_group: junioradmin
 timezone: Europe/Vienna
 # Wurzel des Repos (für Pfade zu stacks/)
 repo_root: "{{ playbook_dir | dirname }}"

@@ -10,7 +10,7 @@ und betreibt Ansible Semaphore als Docker-Stack. Alles aus GitHub.
     pipx ensurepath && exec $SHELL -l
     ansible --version
 
-    git clone https://github.com/DEIN-USER/ubuntu-ansible.git && cd ubuntu-ansible
+    git clone https://github.com/htl3r-2158/ENAF_Ansible_Playbook && cd ubuntu-ansible
     ansible-galaxy collection install -r collections/requirements.yml
 
     cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml

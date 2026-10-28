@@ -1,0 +1,9 @@
+---
+# Erstinstallation direkt auf dem Server (ohne SSH)
+all:
+  children:
+    servers:
+      hosts:
+        ubuntu-server:
+          ansible_connection: local
+          ansible_python_interpreter: /usr/bin/python3

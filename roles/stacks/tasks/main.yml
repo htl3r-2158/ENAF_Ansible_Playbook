@@ -1,0 +1,83 @@
+---
+- name: Zu bearbeitende Stacks bestimmen
+  ansible.builtin.set_fact:
+    stacks_selected: >-
+      {{ (stacks if (only_stacks | length == 0)
+          else (stacks | selectattr('name', 'in', only_stacks) | list))
+         | rejectattr('name', 'in', stacks_exclude) | list }}
+
+- name: Stacks mit deploy=true bestimmen
+  ansible.builtin.set_fact:
+    deploy_stacks: "{{ stacks_selected | selectattr('deploy', 'defined') | selectattr('deploy') | list }}"
+
+- name: Stack-Hauptverzeichnisse anlegen
+  ansible.builtin.file:
+    path: "{{ opt_base }}/{{ item.name }}"
+    state: directory
+    owner: "{{ stack_owner }}"
+    group: "{{ stack_group }}"
+    mode: "0755"
+  loop: "{{ stacks_selected }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Unterverzeichnisse anlegen
+  ansible.builtin.file:
+    path: "{{ opt_base }}/{{ item.0.name }}/{{ item.1 }}"
+    state: directory
+    owner: "{{ item.0.dirs_owner | default(omit) }}"
+    group: "{{ item.0.dirs_group | default(omit) }}"
+    mode: "0755"
+  loop: "{{ stacks_selected | subelements('dirs', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1 }}"
+
+- name: Dateien mit festen Rechten anlegen
+  ansible.builtin.file:
+    path: "{{ opt_base }}/{{ item.0.name }}/{{ item.1.path }}"
+    state: touch
+    owner: "{{ stack_owner }}"
+    group: "{{ stack_group }}"
+    mode: "{{ item.1.mode | default('0644') }}"
+    modification_time: preserve
+    access_time: preserve
+  loop: "{{ stacks_selected | subelements('files', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}/{{ item.1.path }}"
+
+- name: Compose-Dateien aus dem Repo bereitstellen
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/stacks/{{ item.name }}/{{ item.compose }}"
+    dest: "{{ opt_base }}/{{ item.name }}/{{ item.compose }}"
+    owner: "{{ stack_owner }}"
+    group: "{{ stack_group }}"
+    mode: "0644"
+  loop: "{{ deploy_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: .env aus Variablen/Vault schreiben
+  ansible.builtin.copy:
+    content: |
+      {% for k, v in item.env.items() %}
+      {{ k }}='{{ v }}'
+      {% endfor %}
+    dest: "{{ opt_base }}/{{ item.name }}/.env"
+    owner: "{{ stack_owner }}"
+    group: "{{ stack_group }}"
+    mode: "0600"
+  loop: "{{ deploy_stacks | selectattr('env', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Stacks starten / aktualisieren
+  community.docker.docker_compose_v2:
+    project_src: "{{ opt_base }}/{{ item.name }}"
+    files:
+      - "{{ item.compose }}"
+    state: present
+    pull: "{{ stacks_pull }}"
+  loop: "{{ deploy_stacks }}"
+  loop_control:
+    label: "{{ item.name }}"

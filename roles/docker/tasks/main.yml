@@ -1,0 +1,81 @@
+---
+- name: Voraussetzungen prüfen (Ubuntu, 64-Bit)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+    fail_msg: "Dieses Playbook erwartet Ubuntu Server (amd64 oder arm64)."
+
+- name: Pakete für das Docker-Repository installieren
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, gnupg, python3-debian]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Konfliktierende Distro-Pakete entfernen
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose, docker-compose-v2, docker-doc, podman-docker]
+    state: absent
+  when: docker_remove_conflicting
+
+- name: Keyring-Verzeichnis anlegen
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Docker GPG-Key laden
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Docker apt-Repository einrichten
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}"
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+    enabled: true
+
+- name: Docker Engine + Compose-Plugin installieren
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: daemon.json schreiben
+  ansible.builtin.copy:
+    content: "{{ docker_daemon_config | to_nice_json }}\n"
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  when: docker_daemon_config | length > 0
+  notify: Restart docker
+
+- name: Docker-Dienst aktivieren und starten
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Benutzer zur docker-Gruppe hinzufügen
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+
+- name: Handler jetzt ausführen
+  ansible.builtin.meta: flush_handlers

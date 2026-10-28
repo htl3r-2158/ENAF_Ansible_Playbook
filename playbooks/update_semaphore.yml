@@ -1,0 +1,14 @@
+---
+# Semaphore aktualisieren. Läuft entkoppelt (async), damit der Job sich nicht
+# selbst abschießt, wenn der Semaphore-Container neu erstellt wird.
+- name: Semaphore aktualisieren
+  hosts: servers
+  become: true
+  tasks:
+    - name: Neues Image ziehen und Container neu erstellen (detached)
+      ansible.builtin.command:
+        cmd: docker compose up -d --pull always --remove-orphans
+        chdir: "{{ opt_base }}/semaphore"
+      async: 600
+      poll: 0
+      changed_when: true

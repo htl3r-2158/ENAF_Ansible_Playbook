@@ -1,0 +1,62 @@
+# ubuntu-ansible
+
+Ansible-Repo für einen Ubuntu Server: installiert Docker, legt die Struktur unter `/opt` an
+und betreibt Ansible Semaphore als Docker-Stack. Alles aus GitHub.
+
+## Erstinstallation (auf dem Server)
+
+    sudo apt update && sudo apt install -y git pipx
+    pipx install --include-deps ansible
+    pipx ensurepath && exec $SHELL -l
+    ansible --version
+
+    git clone https://github.com/DEIN-USER/ubuntu-ansible.git && cd ubuntu-ansible
+    ansible-galaxy collection install -r collections/requirements.yml
+
+    cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
+    nano inventory/group_vars/all/vault.yml                      # Werte setzen
+    ansible-vault encrypt inventory/group_vars/all/vault.yml     # Passwort merken!
+
+    ansible-playbook playbooks/site.yml --ask-vault-pass
+    # falls sudo ein Passwort will: zusätzlich -K
+
+Danach läuft Semaphore auf http://<server-ip>:3000 (User `admin`, Passwort aus dem Vault).
+
+## Nützliche Aufrufe
+
+    ansible-playbook playbooks/site.yml --tags docker --ask-vault-pass
+    ansible-playbook playbooks/site.yml --tags stacks -e '{"only_stacks":["semaphore"]}' --ask-vault-pass
+    ansible-playbook playbooks/update.yml --ask-vault-pass            # apt + Images
+    ansible-playbook playbooks/update_semaphore.yml --ask-vault-pass  # Semaphore selbst
+
+## Semaphore einrichten
+
+SSH-Zugang für Semaphore (auf dem Server):
+
+    ssh-keygen -t ed25519 -f ~/.ssh/semaphore -N ""
+    cat ~/.ssh/semaphore.pub >> ~/.ssh/authorized_keys
+    cat ~/.ssh/semaphore        # privaten Key in Semaphore einfügen
+
+In der Weboberfläche:
+1. **Key Store**: (a) SSH-Key `server-ssh` (privater Key von oben), (b) Vault-Passwort,
+   (c) bei privatem GitHub-Repo: Deploy Key oder Token.
+2. **Repository**: GitHub-URL, Branch `main`, Key aus (c) (bei öffentlichem Repo: None).
+3. **Inventory**: Typ *File*, Pfad `inventory/semaphore.yml`, SSH-Key `server-ssh`.
+4. **Environment**: leer (`{}`).
+5. **Task Templates**: `playbooks/site.yml`, `playbooks/update.yml`,
+   `playbooks/update_semaphore.yml`, jeweils mit Vault-Passwort.
+
+Hinweis: Der Server-User braucht passwortloses sudo (Standard beim ersten Ubuntu-User, sonst `/etc/sudoers.d/` anpassen),
+sonst `ansible_become_password` im Vault ergänzen.
+
+## Struktur
+
+    inventory/group_vars/all/stacks.yml   Liste aller Stacks unter /opt (Ordner, Rechte, deploy-Flag)
+    roles/docker                Docker-CE + Compose-Plugin aus dem offiziellen Repo
+    roles/stacks                Ordner anlegen, Compose kopieren, .env schreiben, Stack starten
+    stacks/semaphore/           Compose-Datei von Semaphore
+    inventory/local.yml         Erstinstallation direkt auf dem Server
+    inventory/semaphore.yml     SSH vom Semaphore-Container auf den Server
+
+Neuen Stack hinzufügen: Eintrag in `stacks.yml`, Compose-Datei nach `stacks/<name>/`,
+committen, Playbook laufen lassen.

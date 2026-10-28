@@ -1,0 +1,6 @@
+---
+# Kopieren nach vault.yml, Werte setzen, dann: ansible-vault encrypt inventory/group_vars/all/vault.yml
+vault_semaphore_admin_email: "du@example.com"
+vault_semaphore_admin_password: "BITTE-AENDERN"
+# erzeugen mit: head -c32 /dev/urandom | base64
+vault_semaphore_access_key_encryption: "BITTE-AENDERN"

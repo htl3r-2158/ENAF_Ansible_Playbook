@@ -1,0 +1,9 @@
+---
+# Für Semaphore (Container) -> SSH auf den Server (Host)
+all:
+  children:
+    servers:
+      hosts:
+        ubuntu-server:
+          ansible_host: host.docker.internal
+          ansible_user: laurin

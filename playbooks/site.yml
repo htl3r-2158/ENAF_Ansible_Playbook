@@ -1,0 +1,9 @@
+---
+- name: Ubuntu Server einrichten (Docker + Stacks)
+  hosts: servers
+  become: true
+  roles:
+    - role: docker
+      tags: [docker]
+    - role: stacks
+      tags: [stacks]

@@ -1,0 +1,7 @@
+---
+# nur diese Stacks bearbeiten (leer = alle), z.B. -e '{"only_stacks": ["semaphore"]}'
+only_stacks: []
+# diese Stacks überspringen
+stacks_exclude: []
+# Image-Pull-Policy: missing | always | never
+stacks_pull: missing

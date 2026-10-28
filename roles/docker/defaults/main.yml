@@ -1,0 +1,10 @@
+---
+docker_remove_conflicting: true
+docker_users:
+  - "{{ stack_owner }}"
+# Log-Rotation schont die Platte. Leeres Dict {} = daemon.json nicht anfassen.
+docker_daemon_config:
+  log-driver: json-file
+  log-opts:
+    max-size: "10m"
+    max-file: "3"

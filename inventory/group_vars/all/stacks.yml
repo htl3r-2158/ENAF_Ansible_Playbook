@@ -1,0 +1,25 @@
+---
+# Jeder Eintrag = ein Ordner unter /opt/<name>
+#   dirs        : anzulegende Unterordner (jede Ebene einzeln auflisten)
+#   dirs_owner  : Besitzer der Unterordner (ohne Angabe: Besitzer wird nicht erzwungen)
+#   files       : optional, Dateien mit festen Rechten
+#   compose     : Name der Compose-Datei in stacks/<name>/ im Repo
+#   env         : Variablen, die als .env (0600) geschrieben werden (Secrets aus Vault!)
+#   deploy      : true = Compose-Datei kopieren + Stack starten/aktualisieren
+stacks:
+  - name: semaphore
+    compose: docker-compose.yml
+    deploy: true
+    dirs:
+      - container-data
+      - container-data/lib
+      - container-data/config
+      - container-data/tmp
+    dirs_owner: 1001   # User im Semaphore-Container
+    env:
+      TZ: "{{ timezone }}"
+      SEMAPHORE_ADMIN: admin
+      SEMAPHORE_ADMIN_NAME: Admin
+      SEMAPHORE_ADMIN_EMAIL: "{{ vault_semaphore_admin_email }}"
+      SEMAPHORE_ADMIN_PASSWORD: "{{ vault_semaphore_admin_password }}"
+      SEMAPHORE_ACCESS_KEY_ENCRYPTION: "{{ vault_semaphore_access_key_encryption }}"

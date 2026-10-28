@@ -1,0 +1,25 @@
+---
+# System-Pakete + alle Container-Images aktualisieren
+# Semaphore selbst wird hier NICHT neu gestartet -> update_semaphore.yml
+- name: System und Stacks aktualisieren
+  hosts: servers
+  become: true
+  tasks:
+    - name: apt upgrade
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+      tags: [system]
+
+    - name: Stacks aktualisieren (ausser semaphore)
+      ansible.builtin.include_role:
+        name: stacks
+      vars:
+        stacks_pull: always
+        stacks_exclude: [semaphore]
+      tags: [stacks]
+
+    - name: Ungenutzte Images aufräumen
+      ansible.builtin.command: docker image prune -f
+      changed_when: false
+      tags: [stacks]

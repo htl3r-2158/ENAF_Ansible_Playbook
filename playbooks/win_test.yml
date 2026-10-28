@@ -1,0 +1,19 @@
+---
+- name: Windows-Verbindung testen
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: win_ping
+      ansible.windows.win_ping:
+
+    - name: Hostname, Benutzer und Zeit abfragen
+      ansible.windows.win_shell: |
+        "Host: $env:COMPUTERNAME"
+        "User: $(whoami)"
+        "Zeit: $(Get-Date -Format s)"
+      register: win_info
+      changed_when: false
+
+    - name: Ergebnis anzeigen
+      ansible.builtin.debug:
+        msg: "{{ win_info.stdout_lines }}"

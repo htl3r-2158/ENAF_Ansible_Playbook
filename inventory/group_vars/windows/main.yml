@@ -5,4 +5,4 @@ ansible_winrm_scheme: http
 ansible_winrm_transport: ntlm
 ansible_winrm_server_cert_validation: ignore
 ansible_user: "{{ windows_user | default('junioradmin') }}"
-ansible_password: "{{ windows_password | default(junioradmin) }}"
+ansible_password: "{{ windows_password | default('junioradmin') }}"

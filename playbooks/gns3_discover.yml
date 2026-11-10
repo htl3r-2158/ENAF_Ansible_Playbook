@@ -1,0 +1,93 @@
+---
+# ENAF H3/H4 - Schritt 1: GNS3 auf den Schueler-PCs erkennen (nur lesend)
+#
+# Ermittelt pro Windows-PC ueber WinRM:
+#   - Zugangsdaten des lokalen GNS3-Servers (aus gns3_server.ini)
+#   - alle aktuell GEOEFFNETEN GNS3-Projekte
+#   - alle Nodes (Router/Switches) mit Status und Konsolen-Adresse
+#
+# Auf dem PC wird nichts gespeichert oder veraendert.
+# Voraussetzung: GNS3 ist auf dem PC geoeffnet (der lokale GNS3-Server laeuft nur mit der GUI).
+
+- name: GNS3-Projekte und Konsolen-Ports ermitteln
+  hosts: windows
+  gather_facts: false
+
+  vars:
+    # gns3_server.ini des angemeldeten Benutzers (nicht des Ansible-Users!) -> ueber alle Profile suchen
+    gns3_ini_glob: 'C:\Users\*\AppData\Roaming\GNS3\2.2\gns3_server.ini'
+
+  tasks:
+    - name: Zugangsdaten des lokalen GNS3-Servers aus gns3_server.ini lesen
+      ansible.windows.win_shell: |
+        $ini = Get-ChildItem -Path '{{ gns3_ini_glob }}' -ErrorAction SilentlyContinue |
+               Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $ini) { throw "Keine gns3_server.ini gefunden ({{ gns3_ini_glob }})" }
+
+        $cfg = [ordered]@{ ini = $ini.FullName; host = '127.0.0.1'; port = 3080; auth = $false; user = ''; password = '' }
+        $section = ''
+        foreach ($line in Get-Content -LiteralPath $ini.FullName) {
+          if ($line -match '^\s*\[(.+)\]\s*$') { $section = $Matches[1]; continue }
+          if ($section -ne 'Server') { continue }
+          if ($line -match '^\s*([^=#;]+?)\s*=\s*(.*?)\s*$') {
+            $key = $Matches[1]; $val = $Matches[2]
+            switch ($key) {
+              'host'     { $cfg.host = $val }
+              'port'     { $cfg.port = [int]$val }
+              'auth'     { $cfg.auth = ($val -eq 'True') }
+              'user'     { $cfg.user = $val }
+              'password' { $cfg.password = $val }
+            }
+          }
+        }
+        # Server lauscht evtl. auf allen Interfaces -> lokal ueber Loopback ansprechen
+        if ($cfg.host -in @('0.0.0.0', '::', 'localhost', '')) { $cfg.host = '127.0.0.1' }
+        $cfg | ConvertTo-Json -Compress
+      register: gns3_ini_raw
+      changed_when: false
+      no_log: true   # enthaelt das GNS3-Passwort
+
+    - name: GNS3-Zugang merken
+      ansible.builtin.set_fact:
+        gns3_api: "{{ gns3_ini_raw.stdout | from_json }}"
+        gns3_url: "http://{{ (gns3_ini_raw.stdout | from_json).host }}:{{ (gns3_ini_raw.stdout | from_json).port }}/v2"
+      no_log: true
+
+    - name: Projekte vom GNS3-Server abfragen
+      ansible.windows.win_uri:
+        url: "{{ gns3_url }}/projects"
+        url_username: "{{ gns3_api.user if gns3_api.auth else omit }}"
+        url_password: "{{ gns3_api.password if gns3_api.auth else omit }}"
+        force_basic_auth: "{{ gns3_api.auth }}"
+        return_content: true
+      register: gns3_projects
+
+    - name: Geoeffnete Projekte bestimmen
+      ansible.builtin.set_fact:
+        gns3_open_projects: "{{ gns3_projects.json | selectattr('status', 'equalto', 'opened') | list }}"
+
+    - name: Warnung, wenn kein Projekt offen ist
+      ansible.builtin.debug:
+        msg: "Auf {{ inventory_hostname }} ist kein GNS3-Projekt geoeffnet - nichts zu sichern."
+      when: gns3_open_projects | length == 0
+
+    - name: Nodes der geoeffneten Projekte abfragen
+      ansible.windows.win_uri:
+        url: "{{ gns3_url }}/projects/{{ item.project_id }}/nodes"
+        url_username: "{{ gns3_api.user if gns3_api.auth else omit }}"
+        url_password: "{{ gns3_api.password if gns3_api.auth else omit }}"
+        force_basic_auth: "{{ gns3_api.auth }}"
+        return_content: true
+      loop: "{{ gns3_open_projects }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: gns3_nodes
+
+    - name: Gefundene Nodes anzeigen (Projekt | Node | Typ | Status | Konsole)
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.0.item.name }} | {{ item.1.name }} | {{ item.1.node_type }} |
+          {{ item.1.status }} | {{ item.1.console_type }}://{{ item.1.console_host }}:{{ item.1.console }}
+      loop: "{{ gns3_nodes.results | subelements('json') }}"
+      loop_control:
+        label: "{{ item.1.name }}"

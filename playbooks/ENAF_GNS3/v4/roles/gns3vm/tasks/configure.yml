@@ -1,0 +1,73 @@
+---
+# Idempotent: schreibt nur Keys, die vom Soll abweichen. VM wird nur gestoppt, wenn wirklich etwas geaendert wird.
+- name: Laufstatus pruefen
+  ansible.windows.win_command:
+    argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+  register: gns3vm_list_c
+  changed_when: false
+
+- name: Abweichungen in der .vmx ermitteln
+  ansible.windows.win_powershell:
+    script: &vmx_script |
+      param(
+        [Parameter(Mandatory)][string]$VmxPath,
+        [string[]]$Settings,
+        [bool]$Apply = $false
+      )
+      $Ansible.Changed = $false
+      $lines = New-Object 'System.Collections.Generic.List[string]'
+      foreach ($l in [System.IO.File]::ReadAllLines($VmxPath)) { $lines.Add($l) }
+      $diff = @()
+      foreach ($s in $Settings) {
+        $key, $val = $s -split '=', 2
+        $new = '{0} = "{1}"' -f $key, $val
+        $idx = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+          if ($lines[$i] -match ('^\s*' + [regex]::Escape($key) + '\s*=')) { $idx = $i; break }
+        }
+        if ($idx -ge 0) {
+          if ($lines[$idx].Trim() -ne $new) { $diff += $key; if ($Apply) { $lines[$idx] = $new } }
+        } else {
+          $diff += $key; if ($Apply) { $lines.Add($new) }
+        }
+      }
+      if ($Apply -and $diff.Count -gt 0) {
+        # UTF-8 ohne BOM (VMware mag kein BOM in der .vmx)
+        [System.IO.File]::WriteAllLines($VmxPath, $lines, (New-Object System.Text.UTF8Encoding($false)))
+        $Ansible.Changed = $true
+      }
+      $Ansible.Result = @{ changed_keys = @($diff) }
+    parameters:
+      VmxPath: "{{ gns3vm_vmx_effective }}"
+      Settings: "{{ gns3vm_vmx_settings }}"
+      Apply: false
+  register: gns3vm_diff
+
+- name: Konfiguration ist bereits wie gewuenscht
+  ansible.builtin.debug:
+    msg: "Keine Abweichungen in der .vmx."
+  when: gns3vm_diff.result.changed_keys | length == 0
+
+- name: Aenderung an laufender VM nicht erlaubt
+  ansible.builtin.fail:
+    msg: >-
+      Abweichungen ({{ gns3vm_diff.result.changed_keys | join(', ') }}), VM laeuft,
+      aber gns3vm_allow_restart ist false.
+  when:
+    - gns3vm_diff.result.changed_keys | length > 0
+    - (gns3vm_vmx_effective | lower) in (gns3vm_list_c.stdout | lower)
+    - not (gns3vm_allow_restart | bool)
+
+- name: Abweichungen anwenden
+  when: gns3vm_diff.result.changed_keys | length > 0
+  block:
+    - name: VM stoppen (falls sie laeuft)
+      ansible.builtin.include_tasks: stop_vm.yml
+
+    - name: .vmx anpassen
+      ansible.windows.win_powershell:
+        script: *vmx_script
+        parameters:
+          VmxPath: "{{ gns3vm_vmx_effective }}"
+          Settings: "{{ gns3vm_vmx_settings }}"
+          Apply: true

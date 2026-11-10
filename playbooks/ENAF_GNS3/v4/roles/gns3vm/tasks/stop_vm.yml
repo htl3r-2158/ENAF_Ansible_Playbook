@@ -1,0 +1,30 @@
+---
+# Stoppt gns3vm_vmx_effective, falls sie laeuft (erst soft, dann hard).
+- name: Laufende VMs abfragen
+  ansible.windows.win_command:
+    argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+  register: gns3vm_list_a
+  changed_when: false
+
+- name: VM stoppen
+  when: (gns3vm_vmx_effective | lower) in (gns3vm_list_a.stdout | lower)
+  block:
+    - name: Soft-Stop (Gast faehrt herunter)
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, stop, "{{ gns3vm_vmx_effective }}", soft]
+      failed_when: false
+
+    - name: Warten bis VM gestoppt ist
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+      register: gns3vm_list_b
+      until: (gns3vm_vmx_effective | lower) not in (gns3vm_list_b.stdout | lower)
+      retries: 12
+      delay: 5
+      changed_when: false
+      failed_when: false
+
+    - name: Hard-Stop, falls Soft-Stop nicht gereicht hat
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, stop, "{{ gns3vm_vmx_effective }}", hard]
+      when: (gns3vm_vmx_effective | lower) in (gns3vm_list_b.stdout | lower)

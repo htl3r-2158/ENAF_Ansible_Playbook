@@ -1,0 +1,108 @@
+---
+# ENAF H1 - Labormodus: Netz am PC pruefen, BEVOR die VM ins Labornetz geht.
+# Adresskonzept: PC = <Netz>.X, GNS3 VM = <Netz>.(X + gns3vm_lab_vm_offset), Maske /gns3vm_lab_prefix.
+# Die eigene GNS3 VM ist hier bereits gestoppt (release.yml) -> antwortet jemand auf die VM-IP, ist es ein anderes Geraet.
+- name: Adressen aus dem Adresskonzept pruefen
+  ansible.builtin.assert:
+    that:
+      - (gns3vm_lab_host_ip | string) is match(gns3vm_ipv4_re)
+      - (gns3vm_lab_vm_ip | trim) is match(gns3vm_ipv4_re)
+      - ((gns3vm_lab_vm_ip | trim).split('.')[3] | int) <= 254
+      - (gns3vm_lab_prefix | int) >= 8 and (gns3vm_lab_prefix | int) <= 30
+    fail_msg: >-
+      Adresse ungueltig: PC = '{{ gns3vm_lab_host_ip }}', GNS3 VM = '{{ gns3vm_lab_vm_ip | trim }}'
+      (PC + {{ gns3vm_lab_vm_offset }}), Praefix /{{ gns3vm_lab_prefix }}. ansible_host im Inventory muss die IP des PCs sein.
+    quiet: true
+
+- name: Labornetz am PC pruefen
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$HostIp, [int]$Prefix, [string]$VmIp, [string]$VmMac, [bool]$Fix)
+      $Ansible.Changed = $false
+      $report = New-Object 'System.Collections.Generic.List[object]'
+      function Add-R([string]$Check, [string]$Status, [string]$Detail) {
+        $report.Add([ordered]@{ check = $Check; status = $Status; detail = $Detail })
+      }
+      function To-UInt([string]$Ip) { $b = [System.Net.IPAddress]::Parse($Ip).GetAddressBytes(); [array]::Reverse($b); [BitConverter]::ToUInt32($b, 0) }
+      $mask = [uint32]([math]::Pow(2, 32) - [math]::Pow(2, 32 - $Prefix))
+      $adapterName = ''
+
+      # --- 1. PC hat genau die IP aus dem Adresskonzept, mit der richtigen Maske ----------
+      $addr = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $HostIp -ErrorAction SilentlyContinue | Select-Object -First 1
+      if (-not $addr) {
+        Add-R 'PC-IP' 'FEHLER' "$HostIp ist an keinem Adapter dieses PCs - Inventory (ansible_host) oder Adresskonzept pruefen"
+      } else {
+        $nic = Get-NetAdapter -InterfaceIndex $addr.InterfaceIndex -ErrorAction SilentlyContinue
+        $adapterName = $nic.Name
+        if ($addr.PrefixLength -ne $Prefix) {
+          Add-R 'PC-IP' 'FEHLER' "$HostIp hat /$($addr.PrefixLength), erwartet /$Prefix - gns3vm_lab_prefix anpassen"
+        } else { Add-R 'PC-IP' 'OK' "$HostIp/$Prefix an '$($nic.Name)' ($($nic.InterfaceDescription))" }
+        if ($nic.InterfaceDescription -like 'VMware Virtual Ethernet Adapter*') {
+          Add-R 'Labor-Adapter' 'FEHLER' "$HostIp liegt auf einem VMware-Adapter ($($nic.Name)) statt auf der Netzwerkkarte des PCs"
+        } elseif ($nic.Status -ne 'Up') {
+          Add-R 'Labor-Adapter' 'FEHLER' "'$($nic.Name)' ist $($nic.Status) - Netzwerkkabel/Adapter pruefen"
+        } else { Add-R 'Labor-Adapter' 'OK' "'$($nic.Name)' ist verbunden" }
+
+        # --- 2. VMware Bridge Protocol muss am Labor-Adapter aktiv sein (sonst kein Bridged) ---
+        $bind = Get-NetAdapterBinding -Name $nic.Name -ComponentID 'vmware_bridge' -ErrorAction SilentlyContinue
+        if (-not $bind) {
+          Add-R 'VMware Bridge Protocol' 'FEHLER' "fehlt an '$($nic.Name)' - VMware Workstation reparieren (Setup > Repair)"
+        } elseif (-not $bind.Enabled -and $Fix) {
+          Enable-NetAdapterBinding -Name $nic.Name -ComponentID 'vmware_bridge' -ErrorAction Stop
+          $Ansible.Changed = $true
+          Add-R 'VMware Bridge Protocol' 'BEHOBEN' "an '$($nic.Name)' war deaktiviert - aktiviert"
+        } elseif (-not $bind.Enabled) {
+          Add-R 'VMware Bridge Protocol' 'FEHLER' "an '$($nic.Name)' deaktiviert"
+        } else { Add-R 'VMware Bridge Protocol' 'OK' "aktiv an '$($nic.Name)'" }
+
+        # --- 3. VM-IP muss im selben Netz liegen wie der PC --------------------------------
+        if (((To-UInt $HostIp) -band $mask) -ne ((To-UInt $VmIp) -band $mask)) {
+          Add-R 'VM-IP im Labornetz' 'FEHLER' "$VmIp liegt nicht im Netz von $HostIp/$Prefix"
+        } else { Add-R 'VM-IP im Labornetz' 'OK' "$VmIp" }
+      }
+
+      # --- 4. Weitere aktive Netzwerkkarten? VMnet0 (Bridged) steht sonst evtl. auf der falschen ---
+      $others = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Status -eq 'Up' -and $_.Name -ne $adapterName })
+      if ($others.Count -gt 0) {
+        Add-R 'Weitere Netzwerkkarten' 'WARNUNG' ("aktiv: " + (($others | ForEach-Object { $_.Name }) -join ', ') +
+          " - VMnet0 im Virtual Network Editor fest auf '$adapterName' stellen (statt 'Automatic'); wird unten per Erreichbarkeit geprueft")
+      } else { Add-R 'Weitere Netzwerkkarten' 'OK' 'keine' }
+
+      # --- 5. VM-IP schon belegt? (Ping + ARP; ARP antwortet auch, wenn ICMP gesperrt ist) ---
+      $mine = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -eq $VmIp })
+      if ($mine.Count -gt 0) {
+        Add-R 'VM-IP frei' 'FEHLER' "$VmIp ist am PC selbst eingetragen (Adapter $($mine[0].InterfaceAlias))"
+      } else {
+        Get-NetNeighbor -IPAddress $VmIp -ErrorAction SilentlyContinue | Remove-NetNeighbor -Confirm:$false -ErrorAction SilentlyContinue
+        $ping = Test-Connection -ComputerName $VmIp -Count 2 -Quiet -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+        $nb = @(Get-NetNeighbor -IPAddress $VmIp -ErrorAction SilentlyContinue |
+                Where-Object { $_.State -in @('Reachable', 'Stale', 'Delay', 'Probe', 'Permanent') -and
+                               $_.LinkLayerAddress -and $_.LinkLayerAddress -ne '00-00-00-00-00-00' })
+        if ($ping -or $nb.Count -gt 0) {
+          $mac = ($nb | Select-Object -First 1).LinkLayerAddress
+          $hint = 'anderes Geraet'
+          if ($mac -and ($mac -replace '-', ':') -ieq $VmMac) { $hint = 'hat die MAC dieser GNS3 VM - laeuft sie noch unter einem anderen Benutzer?' }
+          Add-R 'VM-IP frei' 'FEHLER' "$VmIp antwortet bereits (MAC $mac, $hint) - Platz/IP im Inventory pruefen"
+        } else { Add-R 'VM-IP frei' 'OK' "$VmIp antwortet nicht (frei)" }
+      }
+
+      $Ansible.Result = @{ report = @($report); errors = @($report | Where-Object { $_.status -eq 'FEHLER' }).Count; adapter = $adapterName }
+    parameters:
+      HostIp: "{{ gns3vm_lab_host_ip }}"
+      Prefix: "{{ gns3vm_lab_prefix | int }}"
+      VmIp: "{{ gns3vm_lab_vm_ip | trim }}"
+      VmMac: "{{ gns3vm_lab_vm_mac | trim }}"
+      Fix: "{{ gns3vm_fix_host | bool }}"
+  register: gns3vm_labnet
+
+- name: Ergebnis der Labornetz-Pruefung
+  ansible.builtin.debug:
+    msg: "{{ gns3vm_labnet.result.report | map('dict2items') | map('map', attribute='value') | map('join', ' | ') | list }}"
+
+- name: Labornetz-Pruefung muss ohne FEHLER sein
+  ansible.builtin.assert:
+    that: gns3vm_labnet.result.errors | int == 0
+    fail_msg: "Labornetz: {{ gns3vm_labnet.result.errors }} FEHLER (siehe oben) - bitte beheben, dann erneut ausfuehren."
+    quiet: true

@@ -1,0 +1,228 @@
+---
+# ENAF H1 - Labormodus: feste IP fuer eth0 IN der GNS3 VM setzen und pruefen.
+# Genau das, was die GNS3 VM im Menue "Network" selbst macht (gns3-vm: welcome.py / install.sh):
+#   /etc/netplan/90_gns3vm_static_netcfg.yaml schreiben (ueberschreibt 80_gns3vm_default_netcfg.yaml = DHCP)
+#   -> netplan apply. Beim naechsten Boot meldet die VM diese eth0-IP an VMware (guestinfo.gns3.eth0),
+#   GNS3 verbindet sich dann genau mit dieser IP.
+# Ablauf: VM kurz als ansible-User im Hintergrund starten -> VMware Tools abwarten -> Dateien in die VM kopieren
+#   -> Skript ausfuehren (aendert nur bei Abweichung, prueft immer) -> VM-IP vom PC aus pruefen -> VM stoppen.
+# Danach startet GNS3 (als Desktop-User) die VM wie gewohnt.
+- name: Ablageordner fuer die VM-Dateien anlegen
+  ansible.windows.win_file:
+    path: "{{ gns3vm_lab_tmp }}"
+    state: directory
+
+- name: Netzkonfiguration fuer die GNS3 VM erzeugen (netplan)
+  ansible.windows.win_copy:
+    dest: '{{ gns3vm_lab_tmp }}\enaf_90_gns3vm_static_netcfg.yaml'
+    content: |
+      # ENAF H1 (Ansible, Labormodus): feste IP fuer eth0 - wird vom Playbook verwaltet.
+      # PC {{ gns3vm_lab_host_ip }} -> GNS3 VM {{ gns3vm_lab_vm_ip | trim }} (PC + {{ gns3vm_lab_vm_offset }})
+      network:
+        version: 2
+        renderer: networkd
+        ethernets:
+          eth0:
+            dhcp4: false
+            addresses:
+              - {{ gns3vm_lab_vm_ip | trim }}/{{ gns3vm_lab_prefix }}
+      {% if gns3vm_lab_gateway | length > 0 %}
+            routes:
+              - to: default
+                via: {{ gns3vm_lab_gateway }}
+      {% endif %}
+      {% if gns3vm_lab_dns | length > 0 %}
+            nameservers:
+              addresses: [{{ gns3vm_lab_dns | join(', ') }}]
+      {% endif %}
+
+- name: Skript fuer die GNS3 VM erzeugen
+  ansible.windows.win_copy:
+    dest: '{{ gns3vm_lab_tmp }}\enaf_netcfg.sh'
+    content: |
+      #!/bin/bash
+      # ENAF H1: setzt die feste eth0-IP der GNS3 VM. Aendert nur bei Abweichung, prueft immer.
+      # Exit: 0 ok | 10 sudo geht nicht | 11 Kopieren fehlgeschlagen | 12 netplan-Datei ungueltig
+      #       13 netplan apply fehlgeschlagen | 14 eth0 hat nicht genau die Soll-IP
+      WANT="$1"; PW="$2"
+      SRC=/tmp/enaf_90_gns3vm_static_netcfg.yaml
+      DST=/etc/netplan/90_gns3vm_static_netcfg.yaml
+      as_root() { if sudo -n true 2>/dev/null; then sudo "$@"; else printf '%s\n' "$PW" | sudo -S -p '' "$@"; fi; }
+      cleanup() { rm -f "$SRC" "$0"; }
+      eth0_ips() { ip -4 -o addr show dev eth0 | awk '{print $4}' | tr '\n' ' ' | sed 's/ $//'; }
+      as_root true || { cleanup; exit 10; }
+      APPLY=0
+      if ! as_root cmp -s "$SRC" "$DST"; then
+        as_root cp -p "$DST" "$DST.enaf-bak" 2>/dev/null
+        as_root install -m 600 -o root -g root "$SRC" "$DST" || { cleanup; exit 11; }
+        if ! as_root netplan generate; then
+          if as_root test -f "$DST.enaf-bak"; then as_root mv -f "$DST.enaf-bak" "$DST"; else as_root rm -f "$DST"; fi
+          as_root netplan generate
+          cleanup; exit 12
+        fi
+        APPLY=1
+      fi
+      # Datei stimmt, aber eth0 hat (noch) eine andere IP -> Konfiguration einmal anwenden
+      [ "$(eth0_ips)" = "$WANT" ] || APPLY=1
+      if [ "$APPLY" = 1 ]; then as_root netplan apply || { cleanup; exit 13; }; fi
+      HAVE=""
+      for i in $(seq 1 30); do
+        HAVE=$(eth0_ips)
+        [ "$HAVE" = "$WANT" ] && break
+        sleep 1
+      done
+      cleanup
+      [ "$HAVE" = "$WANT" ] || exit 14
+      exit 0
+
+- name: Netz-Start der VM vorbereiten (geplanter Task als ansible-User, im Hintergrund)
+  community.windows.win_scheduled_task:
+    name: "{{ gns3vm_lab_netcfg_task }}"
+    description: "ENAF: GNS3 VM kurz starten, um die feste IP zu setzen"
+    actions:
+      - path: "{{ gns3vm_vmrun }}"
+        arguments: '-T ws start "{{ gns3vm_vmx_effective }}" nogui'
+    username: "{{ ansible_user }}"
+    password: "{{ ansible_password }}"
+    logon_type: password
+    run_level: highest
+    state: present
+    enabled: true
+  no_log: true
+
+- name: VM setzen und pruefen (VM laeuft nur waehrend dieses Blocks)
+  block:
+    - name: VM im Hintergrund starten
+      ansible.windows.win_command:
+        argv: [schtasks.exe, /Run, /TN, "{{ gns3vm_lab_netcfg_task }}"]
+
+    - name: Warten, bis die VM laeuft
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+      register: gns3vm_nc_list
+      until: (gns3vm_vmx_effective | lower) in (gns3vm_nc_list.stdout | lower)
+      retries: 12
+      delay: 5
+      changed_when: false
+
+    - name: Warten auf die VMware Tools in der VM (noetig fuer das Setzen der IP)
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, checkToolsState, "{{ gns3vm_vmx_effective }}"]
+      register: gns3vm_nc_tools
+      until: (gns3vm_nc_tools.stdout | trim | lower) == 'running'
+      retries: "{{ gns3vm_tools_retries | int }}"
+      delay: 5
+      changed_when: false
+
+    - name: Dateien in die VM kopieren
+      ansible.windows.win_command:
+        argv:
+          - "{{ gns3vm_vmrun }}"
+          - -T
+          - ws
+          - -gu
+          - "{{ gns3vm_guest_user }}"
+          - -gp
+          - "{{ gns3vm_guest_password }}"
+          - copyFileFromHostToGuest
+          - "{{ gns3vm_vmx_effective }}"
+          - '{{ gns3vm_lab_tmp }}\{{ item }}'
+          - "/tmp/{{ item }}"
+      loop:
+        - enaf_90_gns3vm_static_netcfg.yaml
+        - enaf_netcfg.sh
+      register: gns3vm_nc_copy
+      until: gns3vm_nc_copy.rc == 0
+      retries: 6                       # Gastdienste der Tools sind kurz nach "running" evtl. noch nicht bereit
+      delay: 10
+      no_log: true                     # Kommandozeile enthaelt das VM-Passwort
+
+    - name: Feste IP in der VM setzen und pruefen
+      ansible.windows.win_command:
+        argv:
+          - "{{ gns3vm_vmrun }}"
+          - -T
+          - ws
+          - -gu
+          - "{{ gns3vm_guest_user }}"
+          - -gp
+          - "{{ gns3vm_guest_password }}"
+          - runProgramInGuest
+          - "{{ gns3vm_vmx_effective }}"
+          - /bin/bash
+          - /tmp/enaf_netcfg.sh
+          - "{{ gns3vm_lab_vm_ip | trim }}/{{ gns3vm_lab_prefix }}"
+          - "{{ gns3vm_guest_password }}"
+      register: gns3vm_nc_run
+      failed_when: false
+      no_log: true
+
+    - name: Ergebnis aus der VM merken
+      ansible.builtin.set_fact:
+        # vmrun meldet z.B. "Error: Guest program exited with non-zero exit code: 14"
+        gns3vm_nc_rc: >-
+          {{ '0' if gns3vm_nc_run.rc == 0 else
+             ((gns3vm_nc_run.stdout | default('')) ~ ' ' ~ (gns3vm_nc_run.stderr | default('')))
+             | regex_findall('exit code: ([0-9]+)') | default(['?'], true) | first }}
+
+    - name: Ist die GNS3 VM vom PC aus unter ihrer Labor-IP erreichbar? (prueft die Bridge)
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Ip, [int]$Port)
+          $Ansible.Changed = $false
+          $ok = $false
+          $c = New-Object System.Net.Sockets.TcpClient
+          try { $iar = $c.BeginConnect($Ip, $Port, $null, $null); if ($iar.AsyncWaitHandle.WaitOne(2000)) { $c.EndConnect($iar); $ok = $c.Connected } } catch { } finally { $c.Close() }
+          $Ansible.Result = @{ ok = $ok }
+        parameters:
+          Ip: "{{ gns3vm_lab_vm_ip | trim }}"
+          Port: "{{ gns3vm_api_port | int }}"
+      register: gns3vm_nc_reach
+      until: gns3vm_nc_reach.result.ok | bool
+      retries: 24
+      delay: 5
+      failed_when: false
+      when: gns3vm_nc_rc | string == '0'
+
+  always:
+    - name: VM wieder stoppen (GNS3 startet sie danach selbst)
+      ansible.builtin.include_tasks: stop_vm.yml
+
+    - name: Netz-Start-Task entfernen
+      community.windows.win_scheduled_task:
+        name: "{{ gns3vm_lab_netcfg_task }}"
+        state: absent
+
+    - name: Kopierte Dateien am PC entfernen
+      ansible.windows.win_file:
+        path: '{{ gns3vm_lab_tmp }}\{{ item }}'
+        state: absent
+      loop:
+        - enaf_90_gns3vm_static_netcfg.yaml
+        - enaf_netcfg.sh
+
+- name: Feste IP in der VM muss gesetzt sein
+  ansible.builtin.assert:
+    that: gns3vm_nc_rc | string == '0'
+    fail_msg: >-
+      Feste IP in der GNS3 VM nicht gesetzt (Code {{ gns3vm_nc_rc }}):
+      {{ {'10': 'sudo in der VM geht nicht - Login gns3vm_guest_user/gns3vm_guest_password pruefen',
+          '11': 'netplan-Datei konnte nicht kopiert werden',
+          '12': 'netplan-Datei ungueltig (Gateway/DNS-Angaben pruefen) - alte Datei wurde wiederhergestellt',
+          '13': 'netplan apply fehlgeschlagen',
+          '14': 'eth0 hat danach nicht genau ' ~ (gns3vm_lab_vm_ip | trim) ~ '/' ~ (gns3vm_lab_prefix | string)}
+         .get(gns3vm_nc_rc | string, 'Login in die VM fehlgeschlagen oder Skript nicht ausfuehrbar - gns3vm_guest_user/gns3vm_guest_password pruefen') }}
+    quiet: true
+
+- name: GNS3 VM muss unter ihrer Labor-IP erreichbar sein
+  ansible.builtin.assert:
+    that: gns3vm_nc_reach.result.ok | default(false) | bool
+    fail_msg: >-
+      Die GNS3 VM hat {{ gns3vm_lab_vm_ip | trim }}, ist vom PC aus aber nicht erreichbar (Port {{ gns3vm_api_port }}).
+      Ursache ist fast immer die Bridge: VMnet0 haengt an der falschen Netzwerkkarte. Loesung: VMware Virtual Network
+      Editor > VMnet0 > Bridged to: '{{ gns3vm_labnet.result.adapter }}' (statt Automatic), dann erneut ausfuehren.
+    quiet: true
+
+- name: Feste IP der GNS3 VM gesetzt
+  ansible.builtin.debug:
+    msg: "GNS3 VM: eth0 = {{ gns3vm_lab_vm_ip | trim }}/{{ gns3vm_lab_prefix }}, MAC {{ gns3vm_lab_vm_mac | trim }}, vom PC aus erreichbar."

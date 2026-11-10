@@ -1,0 +1,33 @@
+---
+# Ablauf: Preflight -> Erkennen -> (GNS3/VM freigeben) -> (Import) -> Konfigurieren
+#         -> Desktop-Integration (GNS3 oeffnet + startet VM, beide Punkte gruen)
+#            oder klassisch: Starten -> Pruefen
+- name: Preflight
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Vorhandene GNS3-VM erkennen
+  ansible.builtin.include_tasks: discover.yml
+
+- name: GNS3 schliessen und laufende VM stoppen (Desktop-Integration)
+  ansible.builtin.include_tasks: release.yml
+  when: gns3vm_desktop_integration | bool
+
+- name: VM neu importieren (nur wenn noch nicht vorhanden)
+  ansible.builtin.include_tasks: import.yml
+  when: gns3vm_mode == 'import'
+
+- name: VM-Hardware konfigurieren
+  ansible.builtin.include_tasks: configure.yml
+  when: gns3vm_mode == 'import' or (gns3vm_apply_to_existing | bool)
+
+- name: GNS3-Desktop einrichten, oeffnen und auf "beide Punkte gruen" warten
+  ansible.builtin.include_tasks: desktop.yml
+  when: gns3vm_desktop_integration | bool
+
+- name: VM starten und IP ermitteln (klassisch, ohne GNS3-Desktop)
+  ansible.builtin.include_tasks: start.yml
+  when: not (gns3vm_desktop_integration | bool)
+
+- name: GNS3-API und Version pruefen (klassisch, ohne GNS3-Desktop)
+  ansible.builtin.include_tasks: verify.yml
+  when: not (gns3vm_desktop_integration | bool)

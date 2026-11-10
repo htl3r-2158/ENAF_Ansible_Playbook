@@ -1,0 +1,37 @@
+---
+# Die Host-Only/NAT-Netze der VM sind nur vom Windows-Client aus erreichbar -> win_uri statt uri.
+- name: GNS3-Server-API abfragen
+  ansible.windows.win_uri:
+    url: "{{ gns3vm_api_url }}/v2/version"
+    return_content: true
+  register: gns3vm_api
+  until: gns3vm_api.status_code is defined and gns3vm_api.status_code == 200
+  retries: 36
+  delay: 5
+
+- name: Server-Version bestimmen
+  ansible.builtin.set_fact:
+    gns3vm_server_version: "{{ (gns3vm_api.content | from_json).version | default('') }}"
+
+- name: Versionen vergleichen (Server in VM <-> GNS3-Desktop)
+  ansible.builtin.assert:
+    that: >-
+      (gns3vm_server_version | regex_search(gns3vm_semver_re) | default('', true))
+      == (gns3vm_desktop_version if gns3vm_desktop_version | length > 0
+          else (gns3vm_ova_version | regex_search(gns3vm_semver_re) | default('', true)))
+    fail_msg: >-
+      Versionskonflikt: GNS3-Server in der VM = {{ gns3vm_server_version }},
+      erwartet = {{ gns3vm_desktop_version if gns3vm_desktop_version | length > 0 else gns3vm_ova_version }}.
+      GNS3-Desktop zeigt sonst einen Versionsfehler und die VM wird nicht gruen.
+      Loesung: -e gns3vm_force_reimport=true mit passender OVA.
+    quiet: true
+  when: gns3vm_require_version_match | bool
+
+- name: Zusammenfassung
+  ansible.builtin.debug:
+    msg:
+      - "Modus:          {{ gns3vm_mode }}"
+      - "VMX:            {{ gns3vm_vmx_effective }}"
+      - "VM-IP:          {{ gns3vm_ip }}"
+      - "API:            {{ gns3vm_api_url }}  (Server {{ gns3vm_server_version }}, Desktop {{ gns3vm_desktop_version | default('?', true) }})"
+      - "CPU / RAM:      {{ gns3vm_cpu }} vCPU / {{ gns3vm_ram_mb }} MB"

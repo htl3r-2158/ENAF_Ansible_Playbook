@@ -1,0 +1,13 @@
+---
+# ENAF H1 - Einstellungen nur fuer das Schullabor (gilt fuer alle PCs in inventory/labor.yml).
+# Ueberschreibt group_vars/gns3_hosts/gns3vm.yml (Gruppe "labor" ist eine Untergruppe von gns3_hosts).
+gns3vm_net_mode: lab            # Bridged + feste IP (PC + 60) + feste MAC, lokaler GNS3-Server an die PC-IP gebunden
+gns3vm_lab_prefix: 24           # 10.0.76.0/24 laut Adresskonzept (bitte bestaetigen)
+gns3vm_lab_gateway: ""          # leer lassen: die VM braucht im Labornetz kein Gateway (Internet ueber NAT/eth1)
+
+# --- bitte fuer das Labor eintragen/pruefen -----------------------------------------
+gns3vm_desktop_user: ""         # gemeinsamer Schul-User, mit dem alle angemeldet sind (PFLICHT)
+# gns3vm_ova: 'C:\...\GNS3 VM.ova'   # Pfad der OVA auf den Labor-PCs, falls anders als in gns3_hosts/gns3vm.yml
+# gns3vm_root: 'C:\ENAF\VMs'         # wohin die VM importiert wird
+# gns3vm_cpu: 2
+# gns3vm_ram_mb: 4096

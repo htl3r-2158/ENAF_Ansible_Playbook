@@ -1,0 +1,45 @@
+---
+# GNS3-Desktop schreibt seine Einstellungen beim Beenden zurueck und die VM laeuft evtl. als
+# anderer Benutzer (vom GNS3 des Desktop-Users gestartet). Darum vor Import/Konfiguration:
+#   1. GNS3 (gns3.exe / gns3server.exe) beenden
+#   2. eine laufende GNS3-VM stoppen - egal unter welchem Benutzer
+#   3. den alten Start-Task (ansible-User) entfernen, damit die VM nicht doppelt gestartet wird
+- name: VM im Kontext des ansible-Users stoppen (falls von frueheren Laeufen gestartet)
+  ansible.builtin.include_tasks: stop_vm.yml
+  when: gns3vm_exists | bool
+
+- name: GNS3 beenden und VM anderer Benutzer stoppen
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Vmx, [bool]$CloseGns3, [bool]$AllowRestart)
+      $Ansible.Changed = $false
+      $closed = @(); $killed = @()
+      $gns3 = @(Get-CimInstance Win32_Process -Filter "Name='gns3.exe' OR Name='gns3server.exe'")
+      if ($gns3.Count -gt 0) {
+        if (-not $CloseGns3) { throw 'GNS3 laeuft noch und gns3vm_gns3_close_running ist false - bitte GNS3 schliessen.' }
+        foreach ($p in $gns3) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $closed += $p.Name }
+        Start-Sleep -Seconds 5
+        $Ansible.Changed = $true
+      }
+      if ($Vmx) {
+        $vmxLow = $Vmx.ToLower()
+        $vmw = @(Get-CimInstance Win32_Process -Filter "Name='vmware-vmx.exe'" |
+                 Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($vmxLow) })
+        if ($vmw.Count -gt 0) {
+          if (-not $AllowRestart) { throw 'GNS3-VM laeuft (anderer Benutzer) und gns3vm_allow_restart ist false.' }
+          foreach ($p in $vmw) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $killed += $p.ProcessId }
+          Start-Sleep -Seconds 5
+          $Ansible.Changed = $true
+        }
+      }
+      $Ansible.Result = @{ gns3_closed = @($closed); vm_processes_stopped = @($killed) }
+    parameters:
+      Vmx: "{{ gns3vm_vmx_effective if gns3vm_exists | bool else '' }}"
+      CloseGns3: "{{ gns3vm_gns3_close_running | bool }}"
+      AllowRestart: "{{ gns3vm_allow_restart | bool }}"
+  register: gns3vm_release
+
+- name: Alten VM-Start-Task des ansible-Users entfernen
+  community.windows.win_scheduled_task:
+    name: "{{ gns3vm_task_name }}"
+    state: absent

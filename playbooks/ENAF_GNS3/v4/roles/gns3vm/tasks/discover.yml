@@ -1,0 +1,61 @@
+---
+- name: Nach vorhandener GNS3-VM suchen (.vmx)
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Name, [string[]]$SearchPaths, [string]$Expected)
+      $Ansible.Changed = $false
+      $found = $null
+      if (Test-Path -LiteralPath $Expected) { $found = $Expected }
+      else {
+        foreach ($p in $SearchPaths) {
+          foreach ($dir in @(Resolve-Path -Path $p -ErrorAction SilentlyContinue)) {
+            $hit = Get-ChildItem -LiteralPath $dir.ProviderPath -Filter '*.vmx' -Recurse -ErrorAction SilentlyContinue |
+                   Where-Object { $_.BaseName -like "$Name*" } | Select-Object -First 1
+            if ($hit) { $found = $hit.FullName; break }
+          }
+          if ($found) { break }
+        }
+      }
+      $Ansible.Result = @{ vmx = $found; exists = [bool]$found }
+    parameters:
+      Name: "{{ gns3vm_name }}"
+      SearchPaths: "{{ gns3vm_search_paths }}"
+      Expected: "{{ gns3vm_vmx }}"
+  register: gns3vm_found
+
+- name: Ergebnis der Suche merken
+  ansible.builtin.set_fact:
+    gns3vm_exists: "{{ gns3vm_found.result.exists | bool }}"
+    gns3vm_vmx_effective: "{{ gns3vm_found.result.vmx if gns3vm_found.result.exists else gns3vm_vmx }}"
+
+- name: Vorhandene VM fuer Neuimport entfernen (gns3vm_force_reimport)
+  when: gns3vm_exists and (gns3vm_force_reimport | bool)
+  block:
+    - name: Sicherheitscheck - Ordnername muss zum VM-Namen passen
+      ansible.builtin.assert:
+        that: (gns3vm_name | lower) in ((gns3vm_vmx_effective | win_dirname | win_basename) | lower)
+        fail_msg: "Verweigere Loeschen von {{ gns3vm_vmx_effective | win_dirname }} - Ordnername passt nicht zu '{{ gns3vm_name }}'."
+        quiet: true
+
+    - name: VM stoppen
+      ansible.builtin.include_tasks: stop_vm.yml
+
+    - name: VM-Ordner loeschen
+      ansible.windows.win_file:
+        path: "{{ gns3vm_vmx_effective | win_dirname }}"
+        state: absent
+
+    - name: Als nicht vorhanden markieren
+      ansible.builtin.set_fact:
+        gns3vm_exists: false
+        gns3vm_vmx_effective: "{{ gns3vm_vmx }}"
+
+- name: Modus festlegen
+  ansible.builtin.set_fact:
+    gns3vm_mode: "{{ 'existing' if gns3vm_exists else 'import' }}"
+
+- name: Modus anzeigen
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'VM vorhanden (' ~ gns3vm_vmx_effective ~ ') -> nur konfigurieren/starten'
+         if gns3vm_exists else 'VM nicht vorhanden -> Import aus OVA, danach konfigurieren/starten' }}

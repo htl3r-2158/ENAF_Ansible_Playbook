@@ -1,0 +1,307 @@
+---
+# ENAF H1 - GNS3-Desktop-Integration: "beide Punkte gruen"
+# Ansible startet die VM NICHT selbst. Stattdessen:
+#   1. VM dem Desktop-User zugaenglich machen (Ordnerrechte + VMware-Inventar)
+#   2. GNS3-Einstellungen des Users setzen (GNS3 VM: VMware, VM-Name, headless, Verhalten beim Beenden)
+#   3. GNS3 als dieser User oeffnen (geplanter Task, optional bei jeder Anmeldung)
+#   4. GNS3 startet die VM selbst -> ueber die lokale GNS3-API warten, bis "local" und "vm" verbunden sind
+#   5. Version der VM mit dem Desktop vergleichen, Facts fuer H2 setzen
+- name: Desktop-User muss gesetzt sein
+  ansible.builtin.assert:
+    that: gns3vm_desktop_user | length > 0
+    fail_msg: "gns3vm_desktop_user ist leer - Windows-User eintragen, der GNS3 benutzt (inventory/group_vars/gns3_hosts/gns3vm.yml)."
+    quiet: true
+
+- name: gns3.exe vorhanden?
+  ansible.windows.win_stat:
+    path: "{{ gns3vm_gns3_exe }}"
+  register: gns3vm_gns3_exe_stat
+
+- name: GNS3-Desktop muss installiert sein
+  ansible.builtin.assert:
+    that: gns3vm_gns3_exe_stat.stat.exists
+    fail_msg: "gns3.exe nicht gefunden: {{ gns3vm_gns3_exe }}"
+    quiet: true
+
+- name: Profil des Desktop-Users ermitteln
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$User)
+      $Ansible.Changed = $false
+      $sid = (New-Object System.Security.Principal.NTAccount($User)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+      $prof = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" -ErrorAction SilentlyContinue).ProfileImagePath
+      $logged = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | ForEach-Object {
+                  $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner
+                  if ($o.User -and $o.User -ieq ($User -split '\\')[-1]) { $true } }).Count -gt 0
+      $Ansible.Result = @{ sid = $sid; profile = [string]$prof; logged_on = $logged }
+    parameters:
+      User: "{{ gns3vm_desktop_user }}"
+  register: gns3vm_user_info
+
+- name: Profil muss existieren
+  ansible.builtin.assert:
+    that: gns3vm_user_info.result.profile | length > 0
+    fail_msg: "Kein Windows-Profil fuer {{ gns3vm_desktop_user }} - der User muss sich einmal angemeldet haben."
+    quiet: true
+
+- name: Pfade des Desktop-Users merken
+  ansible.builtin.set_fact:
+    gns3vm_user_appdata: '{{ gns3vm_user_info.result.profile }}\AppData\Roaming'
+    gns3vm_gns3_conf_dir: '{{ gns3vm_user_info.result.profile }}\AppData\Roaming\GNS3\{{ gns3vm_gns3_conf_version }}'
+
+- name: Desktop-User darf den VM-Ordner aendern (VMware legt dort Lock-Dateien an)
+  ansible.windows.win_acl:
+    path: "{{ gns3vm_vmx_effective | win_dirname }}"
+    user: "{{ gns3vm_desktop_user }}"
+    rights: Modify
+    type: allow
+    state: present
+    inherit: ContainerInherit, ObjectInherit
+    propagation: None
+
+- name: VM im VMware-Inventar des Desktop-Users eintragen (dort sucht GNS3 nach VMs)
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Inv, [string]$Vmx, [string]$Name)
+      $Ansible.Changed = $false
+      $dir = Split-Path -Parent $Inv
+      if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+      $lines = @()
+      if (Test-Path -LiteralPath $Inv) { $lines = @([System.IO.File]::ReadAllLines($Inv)) }
+      # vorhandene Eintraege einlesen: vmlistN.config / vmlistN.DisplayName
+      $cfg = @{}; $disp = @{}
+      foreach ($l in $lines) {
+        if ($l -match '^\s*vmlist(\d+)\.config\s*=\s*"(.*)"') { $cfg[[int]$Matches[1]] = $Matches[2] }
+        elseif ($l -match '^\s*vmlist(\d+)\.DisplayName\s*=\s*"(.*)"') { $disp[[int]$Matches[1]] = $Matches[2] }
+      }
+      $have = $false; $stale = @()
+      foreach ($n in $cfg.Keys) {
+        if ($cfg[$n] -ieq $Vmx) { $have = $true }
+        elseif ($disp[$n] -ieq $Name) { $stale += $n }   # gleicher Name, anderer Pfad -> GNS3 wuerde evtl. die falsche VM nehmen
+      }
+      if ($have -and $stale.Count -eq 0) { $Ansible.Result = @{ added = $false; removed = @() }; return }
+      $out = New-Object 'System.Collections.Generic.List[string]'
+      if ($lines.Count -eq 0) { $out.Add('.encoding = "UTF-8"') }
+      foreach ($l in $lines) {
+        if ($l -match '^\s*vmlist(\d+)\.' -and ($stale -contains [int]$Matches[1])) { continue }
+        $out.Add($l)
+      }
+      if (-not $have) {
+        $n = 1; if ($cfg.Count -gt 0) { $n = ($cfg.Keys | Measure-Object -Maximum).Maximum + 1 }
+        $out.Add(('vmlist{0}.config = "{1}"' -f $n, $Vmx))
+        $out.Add(('vmlist{0}.DisplayName = "{1}"' -f $n, $Name))
+        $out.Add(('vmlist{0}.ParentID = "0"' -f $n))
+        $out.Add(('vmlist{0}.ItemID = "{0}"' -f $n))
+        $out.Add(('vmlist{0}.SeqID = "0"' -f $n))
+        $out.Add(('vmlist{0}.IsFavorite = "FALSE"' -f $n))
+        $out.Add(('vmlist{0}.IsClone = "FALSE"' -f $n))
+        $out.Add(('vmlist{0}.CfgVersion = "8"' -f $n))
+        $out.Add(('vmlist{0}.State = "normal"' -f $n))
+        $out.Add(('vmlist{0}.UUID = ""' -f $n))
+        $out.Add(('vmlist{0}.IsCfgPathNormalized = "TRUE"' -f $n))
+      }
+      [System.IO.File]::WriteAllLines($Inv, $out, (New-Object System.Text.UTF8Encoding($false)))
+      $Ansible.Changed = $true
+      $Ansible.Result = @{ added = (-not $have); removed = @($stale | ForEach-Object { $cfg[$_] }) }
+    parameters:
+      Inv: '{{ gns3vm_user_appdata }}\VMware\inventory.vmls'
+      Vmx: "{{ gns3vm_vmx_effective }}"
+      Name: "{{ gns3vm_name }}"
+  register: gns3vm_inventory
+
+- name: GNS3-Einstellungen des Desktop-Users setzen (GNS3 VM, vmrun-Pfad, kein Setup-Wizard)
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Dir, [string]$Ext, [string]$VmJson, [string]$Vmrun)
+      $Ansible.Changed = $false
+      $enc = New-Object System.Text.UTF8Encoding($false)
+      if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Path $Dir -Force | Out-Null }
+      function Set-Section([string]$File, [string]$Section, $Values, [hashtable]$Init) {
+        if (Test-Path -LiteralPath $File) { $data = [System.IO.File]::ReadAllText($File) | ConvertFrom-Json }
+        else { $data = New-Object PSObject -Property $Init }
+        if (-not ($data.PSObject.Properties.Name -contains $Section)) {
+          $data | Add-Member -NotePropertyName $Section -NotePropertyValue (New-Object PSObject)
+        }
+        $sec = $data.$Section; $diff = $false
+        foreach ($p in $Values.PSObject.Properties) {
+          if (-not ($sec.PSObject.Properties.Name -contains $p.Name) -or ("$($sec.($p.Name))" -ne "$($p.Value)")) {
+            $sec | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value -Force; $diff = $true
+          }
+        }
+        if ($diff -or -not (Test-Path -LiteralPath $File)) {
+          [System.IO.File]::WriteAllText($File, ($data | ConvertTo-Json -Depth 20), $enc); return $true
+        }
+        return $false
+      }
+      $vm = $VmJson | ConvertFrom-Json
+      $c1 = Set-Section (Join-Path $Dir ('gns3_controller' + $Ext)) 'gns3vm' $vm @{ computes = @() }
+      $c2 = Set-Section (Join-Path $Dir ('gns3_gui' + $Ext)) 'MainWindow' ([PSCustomObject]@{ hide_setup_wizard = $true }) @{}
+      # GNS3 sucht vmrun.exe nur am alten Pfad (x86) -> Pfad fest setzen (GUI-Einstellung + Server-INI)
+      $c3 = Set-Section (Join-Path $Dir ('gns3_gui' + $Ext)) 'VMware' ([PSCustomObject]@{ vmrun_path = $Vmrun; host_type = 'ws' }) @{}
+      function Set-Ini([string]$File, [string]$Section, [hashtable]$Values) {
+        $lines = New-Object 'System.Collections.Generic.List[string]'
+        if (Test-Path -LiteralPath $File) { foreach ($l in [System.IO.File]::ReadAllLines($File)) { $lines.Add($l) } }
+        $start = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -ieq "[$Section]") { $start = $i; break } }
+        if ($start -lt 0) { $lines.Add("[$Section]"); $start = $lines.Count - 1 }
+        $end = $lines.Count
+        for ($i = $start + 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*\[') { $end = $i; break } }
+        $diff = $false
+        foreach ($k in $Values.Keys) {
+          $new = "$k = $($Values[$k])"; $found = $false
+          for ($i = $start + 1; $i -lt $end; $i++) {
+            if ($lines[$i] -match ('^\s*' + [regex]::Escape($k) + '\s*=')) {
+              $found = $true
+              if ($lines[$i].Trim() -ne $new) { $lines[$i] = $new; $diff = $true }
+            }
+          }
+          if (-not $found) { $lines.Insert($end, $new); $end++; $diff = $true }
+        }
+        if ($diff) { [System.IO.File]::WriteAllLines($File, $lines, (New-Object System.Text.UTF8Encoding($false))) }
+        return $diff
+      }
+      $c4 = Set-Ini (Join-Path $Dir ('gns3_server' + $Ext)) 'VMware' @{ vmrun_path = $Vmrun; host_type = 'ws' }
+      $Ansible.Changed = ($c1 -or $c2 -or $c3 -or $c4)
+      $Ansible.Result = @{ controller_changed = $c1; gui_changed = ($c2 -or $c3); server_ini_changed = $c4 }
+    parameters:
+      Dir: "{{ gns3vm_gns3_conf_dir }}"
+      Ext: "{{ gns3vm_gns3_conf_ext }}"
+      Vmrun: "{{ gns3vm_vmrun }}"
+      VmJson: >-
+        {{ {'enable': true, 'engine': 'vmware', 'vmname': gns3vm_name,
+            'vcpus': gns3vm_cpu | int, 'ram': gns3vm_ram_mb | int, 'allocate_vcpus_ram': false,
+            'port': gns3vm_api_port | int, 'headless': not (gns3vm_gui | bool),
+            'when_exit': gns3vm_when_exit} | to_json }}
+  register: gns3vm_gns3_conf
+
+- name: Task zum Oeffnen von GNS3 als Desktop-User anlegen
+  community.windows.win_scheduled_task:
+    name: "{{ gns3vm_gns3_task_name }}"
+    description: "ENAF: GNS3 oeffnen (GNS3 startet dann die GNS3-VM)"
+    actions:
+      - path: "{{ gns3vm_gns3_exe }}"
+    triggers: "{{ [{'type': 'logon', 'user_id': gns3vm_desktop_user}] if gns3vm_gns3_autostart_at_logon | bool else [] }}"
+    username: "{{ gns3vm_desktop_user }}"
+    logon_type: interactive_token          # laeuft sichtbar in der Sitzung des Users, kein Passwort noetig
+    run_level: limited
+    multiple_instances: 2                  # nicht doppelt starten
+    disallow_start_if_on_batteries: false
+    stop_if_going_on_batteries: false
+    state: present
+    enabled: true
+
+- name: User nicht angemeldet - GNS3 oeffnet sich bei der naechsten Anmeldung
+  ansible.builtin.fail:
+    msg: >-
+      {{ gns3vm_desktop_user }} ist nicht angemeldet. Alles ist vorbereitet; GNS3 oeffnet sich bei der naechsten
+      Anmeldung{{ '' if gns3vm_gns3_autostart_at_logon | bool else ' (Autostart ist aus - GNS3 manuell oeffnen)' }}.
+      Fuer den Gruen-Test: als {{ gns3vm_desktop_user }} anmelden und das Playbook nochmal laufen lassen.
+  when:
+    - not (gns3vm_user_info.result.logged_on | bool)
+    - gns3vm_require_green | bool
+
+- name: Hinweis - User nicht angemeldet, Gruen-Test uebersprungen
+  ansible.builtin.debug:
+    msg: "{{ gns3vm_desktop_user }} ist nicht angemeldet - GNS3 oeffnet sich bei der naechsten Anmeldung."
+  when:
+    - not (gns3vm_user_info.result.logged_on | bool)
+    - not (gns3vm_require_green | bool)
+
+- name: GNS3 jetzt oeffnen und auf "beide Punkte gruen" warten
+  when: gns3vm_user_info.result.logged_on | bool
+  block:
+    - name: GNS3 oeffnen
+      ansible.windows.win_command:
+        argv: [schtasks.exe, /Run, /TN, "{{ gns3vm_gns3_task_name }}"]
+
+    - name: Warten, bis der lokale GNS3-Server laeuft (Port + Zugangsdaten aus gns3_server.ini)
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Dir, [string]$Ext, [int]$DefaultPort)
+          $Ansible.Changed = $false
+          $port = $DefaultPort; $auth = $false; $user = ''; $pass = ''
+          $ini = Join-Path $Dir ('gns3_server' + $Ext)
+          if (Test-Path -LiteralPath $ini) {
+            $sec = ''
+            foreach ($l in [System.IO.File]::ReadAllLines($ini)) {
+              if ($l -match '^\s*\[(.+)\]') { $sec = $Matches[1]; continue }
+              if ($sec -ne 'Server') { continue }
+              if ($l -match '^\s*port\s*=\s*(\d+)') { $port = [int]$Matches[1] }
+              elseif ($l -match '^\s*auth\s*=\s*(\S+)') { $auth = $Matches[1] -match '^(true|1|yes)$' }
+              elseif ($l -match '^\s*user\s*=\s*(.*)$') { $user = $Matches[1].Trim() }
+              elseif ($l -match '^\s*password\s*=\s*(.*)$') { $pass = $Matches[1].Trim() }
+            }
+          }
+          $up = $false
+          $c = New-Object System.Net.Sockets.TcpClient
+          try { $iar = $c.BeginConnect('127.0.0.1', $port, $null, $null); if ($iar.AsyncWaitHandle.WaitOne(1500)) { $c.EndConnect($iar); $up = $c.Connected } } catch { } finally { $c.Close() }
+          $Ansible.Result = @{ up = $up; port = $port; auth = $auth; user = $user; password = $pass }
+        parameters:
+          Dir: "{{ gns3vm_gns3_conf_dir }}"
+          Ext: "{{ gns3vm_gns3_conf_ext }}"
+          DefaultPort: "{{ gns3vm_gns3_port | int }}"
+      register: gns3vm_local
+      until: gns3vm_local.result.up | default(false) | bool
+      retries: 36
+      delay: 5
+      no_log: true
+
+    - name: Zugang zum lokalen GNS3-Server merken
+      ansible.builtin.set_fact:
+        gns3vm_controller_url: "http://127.0.0.1:{{ gns3vm_local.result.port }}"
+        gns3vm_controller_auth: "{{ gns3vm_local.result.auth | bool }}"
+        gns3vm_controller_user: "{{ gns3vm_local.result.user }}"
+        gns3vm_controller_password: "{{ gns3vm_local.result.password }}"
+      no_log: true
+
+    - name: Warten, bis "local" und "GNS3 VM" in GNS3 verbunden (gruen) sind
+      ansible.windows.win_uri:
+        url: "{{ gns3vm_controller_url }}/v2/computes"
+        url_username: "{{ gns3vm_controller_user if gns3vm_controller_auth | bool else omit }}"
+        url_password: "{{ gns3vm_controller_password if gns3vm_controller_auth | bool else omit }}"
+        force_basic_auth: "{{ gns3vm_controller_auth | bool }}"
+        return_content: true
+      register: gns3vm_computes
+      until: >-
+        gns3vm_computes.status_code | default(0) == 200 and
+        ((gns3vm_computes.content | from_json) | selectattr('compute_id', 'equalto', 'local')
+          | selectattr('connected') | list | length) > 0 and
+        ((gns3vm_computes.content | from_json) | selectattr('compute_id', 'equalto', 'vm')
+          | selectattr('connected') | list | length) > 0
+      retries: "{{ gns3vm_green_retries | int }}"
+      delay: 5
+      no_log: true
+
+    - name: Daten der GNS3 VM aus GNS3 lesen
+      ansible.builtin.set_fact:
+        gns3vm_compute_vm: "{{ (gns3vm_computes.content | from_json) | selectattr('compute_id', 'equalto', 'vm') | first }}"
+
+    - name: IP, API und Server-Version merken (fuer H2)
+      ansible.builtin.set_fact:
+        gns3vm_ip: "{{ gns3vm_compute_vm.host }}"
+        gns3vm_api_url: "http://{{ gns3vm_compute_vm.host }}:{{ gns3vm_compute_vm.port }}"
+        gns3vm_server_version: "{{ gns3vm_compute_vm.capabilities.version | default('') }}"
+
+    - name: Versionen vergleichen (GNS3 VM <-> GNS3-Desktop)
+      ansible.builtin.assert:
+        that: >-
+          (gns3vm_server_version | regex_search(gns3vm_semver_re) | default('', true))
+          == (gns3vm_desktop_version if gns3vm_desktop_version | length > 0
+              else (gns3vm_ova_version | regex_search(gns3vm_semver_re) | default('', true)))
+        fail_msg: >-
+          Versionskonflikt: GNS3 VM = {{ gns3vm_server_version }}, erwartet =
+          {{ gns3vm_desktop_version if gns3vm_desktop_version | length > 0 else gns3vm_ova_version }}.
+          Loesung: -e gns3vm_force_reimport=true mit passender OVA.
+        quiet: true
+      when: gns3vm_require_version_match | bool
+
+    - name: Zusammenfassung
+      ansible.builtin.debug:
+        msg:
+          - "ERGEBNIS:       beide Punkte gruen - bereit fuer Topologie (H2)"
+          - "Modus:          {{ gns3vm_mode }}"
+          - "VMX:            {{ gns3vm_vmx_effective }}"
+          - "Desktop-User:   {{ gns3vm_desktop_user }}"
+          - "GNS3-Server:    {{ gns3vm_controller_url }}  (local verbunden)"
+          - "GNS3 VM:        {{ gns3vm_api_url }}  (verbunden, Server {{ gns3vm_server_version }}, Desktop {{ gns3vm_desktop_version | default('?', true) }})"
+          - "CPU / RAM:      {{ gns3vm_cpu }} vCPU / {{ gns3vm_ram_mb }} MB"

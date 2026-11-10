@@ -1,0 +1,10 @@
+---
+# ENAF Ziel-H1 (v6): Ein Aufruf -> auf allen Clients wird die GNS3-VM
+#   - neu importiert (OVA) und konfiguriert, falls sie noch nicht existiert
+#   - nur konfiguriert (CPU/RAM/NICs), falls sie bereits existiert
+# danach gestartet, IP ermittelt und die GNS3-API samt Versionsstand geprueft.
+- name: "ENAF H1 - GNS3-VM bereitstellen"
+  hosts: gns3_hosts
+  gather_facts: false
+  roles:
+    - gns3vm

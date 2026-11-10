@@ -1,0 +1,100 @@
+---
+- name: ovftool vorhanden?
+  ansible.windows.win_stat:
+    path: "{{ gns3vm_ovftool }}"
+  register: gns3vm_ovftool_stat
+
+- name: ovftool muss vorhanden sein
+  ansible.builtin.assert:
+    that: gns3vm_ovftool_stat.stat.exists
+    fail_msg: "ovftool.exe nicht gefunden: {{ gns3vm_ovftool }}"
+    quiet: true
+
+- name: OVA-Version muss zur GNS3-Desktop-Version passen
+  ansible.builtin.assert:
+    that: gns3vm_desktop_version == '' or gns3vm_desktop_version == (gns3vm_ova_version | regex_search(gns3vm_semver_re))
+    fail_msg: >-
+      Versionskonflikt: GNS3-Desktop {{ gns3vm_desktop_version }} <-> OVA {{ gns3vm_ova_version }}.
+      GNS3-VM und GNS3-Desktop muessen exakt dieselbe Version haben - passende OVA bereitstellen
+      (gns3vm_ova / gns3vm_ova_version) oder Desktop angleichen.
+    quiet: true
+  when: gns3vm_require_version_match | bool
+
+- name: OVA vorhanden?
+  ansible.windows.win_stat:
+    path: "{{ gns3vm_ova }}"
+  register: gns3vm_ova_stat
+
+- name: OVA/ZIP herunterladen (nur wenn lokal nicht vorhanden und URL gesetzt)
+  when: not gns3vm_ova_stat.stat.exists and (gns3vm_ova_url | length > 0)
+  block:
+    - name: Zielordner fuer Download anlegen
+      ansible.windows.win_file:
+        path: "{{ gns3vm_ova | win_dirname }}"
+        state: directory
+
+    - name: Download
+      ansible.windows.win_get_url:
+        url: "{{ gns3vm_ova_url }}"
+        dest: '{{ gns3vm_ova | win_dirname }}\{{ gns3vm_ova_url | basename }}'
+      register: gns3vm_dl
+
+    - name: ZIP entpacken
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Zip, [string]$Dest)
+          $Ansible.Changed = $true
+          Expand-Archive -LiteralPath $Zip -DestinationPath $Dest -Force
+        parameters:
+          Zip: '{{ gns3vm_ova | win_dirname }}\{{ gns3vm_ova_url | basename }}'
+          Dest: "{{ gns3vm_ova | win_dirname }}"
+      async: 1800
+      poll: 10
+      when: gns3vm_ova_url.lower().endswith('.zip')
+
+- name: OVA erneut pruefen
+  ansible.windows.win_stat:
+    path: "{{ gns3vm_ova }}"
+  register: gns3vm_ova_stat
+
+- name: OVA muss jetzt vorhanden sein
+  ansible.builtin.assert:
+    that: gns3vm_ova_stat.stat.exists
+    fail_msg: >-
+      OVA nicht gefunden: {{ gns3vm_ova }}. Entweder Datei auf den Client legen,
+      gns3vm_ova anpassen oder gns3vm_ova_url setzen.
+    quiet: true
+
+- name: Zielordner anlegen
+  ansible.windows.win_file:
+    path: "{{ gns3vm_root }}"
+    state: directory
+
+- name: GNS3-VM importieren (ovftool, dauert 1-3 Minuten)
+  ansible.windows.win_command:
+    argv:
+      - "{{ gns3vm_ovftool }}"
+      - --acceptAllEulas
+      - "--name={{ gns3vm_name }}"
+      - "{{ gns3vm_ova }}"
+      - "{{ gns3vm_root }}"
+    creates: "{{ gns3vm_vmx }}"
+  async: 1800
+  poll: 10
+
+- name: Importierte .vmx suchen
+  ansible.windows.win_find:
+    paths: ['{{ gns3vm_root }}\{{ gns3vm_name }}']
+    patterns: ['*.vmx']
+    recurse: true
+  register: gns3vm_vmx_found
+
+- name: .vmx muss existieren
+  ansible.builtin.assert:
+    that: gns3vm_vmx_found.files | length > 0
+    fail_msg: "Nach dem Import keine .vmx unter {{ gns3vm_root }}\\{{ gns3vm_name }} gefunden."
+    quiet: true
+
+- name: Pfad der importierten VM merken
+  ansible.builtin.set_fact:
+    gns3vm_vmx_effective: "{{ gns3vm_vmx_found.files[0].path }}"

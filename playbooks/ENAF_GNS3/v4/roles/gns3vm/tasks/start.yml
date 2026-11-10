@@ -1,0 +1,116 @@
+---
+- name: Laufstatus pruefen
+  ansible.windows.win_command:
+    argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+  register: gns3vm_list_d
+  changed_when: false
+
+- name: VM starten (nur wenn sie nicht laeuft)
+  when: (gns3vm_vmx_effective | lower) not in (gns3vm_list_d.stdout | lower)
+  block:
+    # WinRM-Sitzungen sind nicht interaktiv und beenden ihre Prozesse beim Verbindungsende.
+    # Darum wird der Start per geplantem Task im Kontext des Users ausgefuehrt.
+    - name: Start-Task anlegen
+      community.windows.win_scheduled_task:
+        name: "{{ gns3vm_task_name }}"
+        description: "ENAF: GNS3-VM starten"
+        actions:
+          - path: "{{ gns3vm_vmrun }}"
+            arguments: '-T ws start "{{ gns3vm_vmx_effective }}" {{ "gui" if gns3vm_gui | bool else "nogui" }}'
+        username: "{{ gns3vm_run_user }}"
+        password: "{{ ansible_password }}"
+        logon_type: "{{ 'interactive_token' if gns3vm_gui | bool else 'password' }}"
+        run_level: highest
+        state: present
+        enabled: true
+      when: gns3vm_start_method == 'scheduled_task'
+
+    - name: Start-Task ausfuehren
+      ansible.windows.win_command:
+        argv: [schtasks.exe, /Run, /TN, "{{ gns3vm_task_name }}"]
+      when: gns3vm_start_method == 'scheduled_task'
+
+    - name: VM direkt per vmrun starten
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, start, "{{ gns3vm_vmx_effective }}", nogui]
+      when: gns3vm_start_method == 'direct'
+
+    - name: Warten bis VM in vmrun gelistet ist
+      ansible.windows.win_command:
+        argv: ["{{ gns3vm_vmrun }}", -T, ws, list]
+      register: gns3vm_list_e
+      until: (gns3vm_vmx_effective | lower) in (gns3vm_list_e.stdout | lower)
+      retries: 12
+      delay: 5
+      changed_when: false
+
+- name: IP per vmrun/VMware Tools versuchen (kurz)
+  ansible.windows.win_command:
+    argv: ["{{ gns3vm_vmrun }}", -T, ws, getGuestIPAddress, "{{ gns3vm_vmx_effective }}"]
+  register: gns3vm_ip_result
+  until: gns3vm_ip_result.rc == 0 and ((gns3vm_ip_result.stdout | trim) is match(gns3vm_ipv4_re))
+  retries: 6
+  delay: 5
+  failed_when: false
+  changed_when: false
+
+- name: Haben die VMware Tools eine IP geliefert?
+  ansible.builtin.set_fact:
+    gns3vm_tools_ok: "{{ gns3vm_ip_result.rc == 0 and ((gns3vm_ip_result.stdout | trim) is match(gns3vm_ipv4_re)) }}"
+
+# Fallback ohne VMware Tools: MAC aus .vmx -> DHCP-Lease -> API-Port-Probe
+- name: IP ueber DHCP-Leases und API-Probe ermitteln
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Vmx, [int[]]$Ports)
+      $Ansible.Changed = $false
+      $macs = @()
+      foreach ($l in [System.IO.File]::ReadAllLines($Vmx)) {
+        if ($l -match '^\s*ethernet\d+\.(?:generatedAddress|address)\s*=\s*"([0-9A-Fa-f:]{17})"') { $macs += $Matches[1].ToLower() }
+      }
+      $ips = @()
+      $leaseFile = Join-Path $env:ProgramData 'VMware\vmnetdhcp.leases'
+      if ($macs.Count -gt 0 -and (Test-Path -LiteralPath $leaseFile)) {
+        $text = Get-Content -LiteralPath $leaseFile -Raw
+        $opt = [System.Text.RegularExpressions.RegexOptions]::Singleline
+        foreach ($m in [regex]::Matches($text, 'lease\s+(\d+\.\d+\.\d+\.\d+)\s*\{(.*?)\}', $opt)) {
+          $h = [regex]::Match($m.Groups[2].Value, 'hardware ethernet\s+([0-9a-fA-F:]{17})')
+          if ($h.Success -and ($macs -contains $h.Groups[1].Value.ToLower())) { $ips += $m.Groups[1].Value }
+        }
+      }
+      [array]::Reverse($ips)
+      $ips = @($ips | Select-Object -Unique)
+      $foundIp = ''
+      $foundPort = 0
+      foreach ($ip in $ips) {
+        foreach ($p in $Ports) {
+          $c = New-Object System.Net.Sockets.TcpClient
+          try {
+            $iar = $c.BeginConnect($ip, $p, $null, $null)
+            if ($iar.AsyncWaitHandle.WaitOne(1500)) {
+              $c.EndConnect($iar)
+              if ($c.Connected) { $foundIp = $ip; $foundPort = $p }
+            }
+          } catch { } finally { $c.Close() }
+          if ($foundIp) { break }
+        }
+        if ($foundIp) { break }
+      }
+      $Ansible.Result = @{ ip = $foundIp; port = $foundPort; macs = @($macs); candidates = @($ips) }
+    parameters:
+      Vmx: "{{ gns3vm_vmx_effective }}"
+      Ports: "{{ [gns3vm_api_port | int, 3080] | unique | list }}"
+  register: gns3vm_ip_probe
+  until: (gns3vm_ip_probe.result.ip | default('', true) | length) > 0
+  retries: 72
+  delay: 5
+  when: not (gns3vm_tools_ok | bool)
+
+- name: VM-IP und API-Port merken
+  ansible.builtin.set_fact:
+    gns3vm_ip: "{{ (gns3vm_ip_result.stdout | trim) if (gns3vm_tools_ok | bool) else gns3vm_ip_probe.result.ip }}"
+    gns3vm_port_found: "{{ gns3vm_api_port if (gns3vm_tools_ok | bool) else gns3vm_ip_probe.result.port }}"
+
+- name: API-URL setzen
+  ansible.builtin.set_fact:
+    gns3vm_api_url: "http://{{ gns3vm_ip }}:{{ gns3vm_port_found }}"

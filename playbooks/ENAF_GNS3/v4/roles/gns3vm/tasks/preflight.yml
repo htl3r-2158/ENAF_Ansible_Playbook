@@ -1,0 +1,38 @@
+---
+- name: vmrun vorhanden?
+  ansible.windows.win_stat:
+    path: "{{ gns3vm_vmrun }}"
+  register: gns3vm_vmrun_stat
+
+- name: VMware Workstation muss installiert sein
+  ansible.builtin.assert:
+    that: gns3vm_vmrun_stat.stat.exists
+    fail_msg: "vmrun.exe nicht gefunden: {{ gns3vm_vmrun }} - ist VMware Workstation Pro installiert?"
+    quiet: true
+
+- name: Installierte GNS3-Desktop-Version ermitteln
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $ver = $null
+      $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+      $app = Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue |
+             Where-Object { $_.DisplayName -match '^GNS3' -and $_.DisplayName -notmatch 'VM' } |
+             Select-Object -First 1
+      if ($app) { $ver = [string]$app.DisplayVersion }
+      if (-not $ver) {
+        $exe = Join-Path $env:ProgramFiles 'GNS3\gns3server.exe'
+        if (Test-Path $exe) { $ver = (& $exe --version 2>$null | Out-String).Trim() }
+      }
+      $Ansible.Result = @{ version = $ver }
+  register: gns3vm_desktop_raw
+
+- name: Desktop-Version (Major.Minor.Patch) merken
+  ansible.builtin.set_fact:
+    gns3vm_desktop_version: "{{ (gns3vm_desktop_raw.result.version | default('', true)) | regex_search(gns3vm_semver_re) | default('', true) }}"
+
+- name: Hinweis falls GNS3-Desktop nicht gefunden wurde
+  ansible.builtin.debug:
+    msg: "GNS3-Desktop nicht erkannt - Versionsabgleich nutzt gns3vm_ova_version ({{ gns3vm_ova_version }})."
+  when: gns3vm_desktop_version == ''

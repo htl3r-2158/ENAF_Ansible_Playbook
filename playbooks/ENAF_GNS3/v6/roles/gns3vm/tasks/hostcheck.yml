@@ -1,0 +1,137 @@
+---
+# ENAF H1 - Laborpruefung am Windows-Client (vor Import/Start).
+# Prueft alles am PC, was "GNS3 VM gruen" verhindern kann, und behebt sichere Dinge selbst
+# (gns3vm_fix_host: true): VMware-Dienste, Host-Only-Adapter VMnet1, dessen IP passend zum VMware-DHCP.
+# Ergebnis je Pruefung: OK | BEHOBEN | WARNUNG | FEHLER. Bei FEHLER bricht das Playbook mit Hinweis ab.
+- name: Pruefung am Client (VMware-Dienste, VMnet1/DHCP nur dev, Ressourcen)
+  ansible.windows.win_powershell:
+    script: |
+      param([bool]$Fix, [int]$RamMb, [string]$VmRoot, [bool]$NeedImport, [bool]$Lab)
+      $Ansible.Changed = $false
+      $report = New-Object 'System.Collections.Generic.List[object]'
+      function Add-R([string]$Check, [string]$Status, [string]$Detail) {
+        $report.Add([ordered]@{ check = $Check; status = $Status; detail = $Detail })
+      }
+
+      # --- 1. VMware-Dienste ---------------------------------------------------
+      foreach ($svc in @('VMAuthdService', 'VMnetDHCP', 'VMware NAT Service')) {
+        $s = Get-Service -Name $svc -ErrorAction SilentlyContinue
+        if (-not $s) { Add-R "Dienst $svc" 'FEHLER' 'nicht installiert - VMware Workstation reparieren/neu installieren'; continue }
+        $fixed = $false
+        if ($Fix -and $s.StartType -ne 'Automatic') { Set-Service -Name $svc -StartupType Automatic; $fixed = $true }
+        if ($Fix -and $s.Status -ne 'Running') { Start-Service -Name $svc -ErrorAction SilentlyContinue; $fixed = $true }
+        $s = Get-Service -Name $svc
+        if ($s.Status -eq 'Running') { Add-R "Dienst $svc" ($(if ($fixed) { 'BEHOBEN' } else { 'OK' })) 'laeuft' }
+        else { Add-R "Dienst $svc" 'FEHLER' "Status $($s.Status) - startet nicht" }
+        if ($fixed) { $Ansible.Changed = $true }
+      }
+
+      # --- 2./3. nur dev-Modus: Host-Only-Adapter VMnet1 + VMware-DHCP -----------
+      # (im Labormodus ist eth0 Bridged, VMnet1 wird dann nicht gebraucht -> labnet.yml)
+      $nic = $null; $hostIp = ''; $prefix = 24; $subnet = ''
+      if (-not $Lab) {
+      $nic = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+             Where-Object { $_.Name -like '*VMnet1' -or $_.InterfaceDescription -like '*VMnet1*' } | Select-Object -First 1
+      if (-not $nic) {
+        Add-R 'Adapter VMnet1' 'FEHLER' 'fehlt - VMware Virtual Network Editor > "Restore Defaults" bzw. VMnet1 (Host-only) anlegen'
+      } else {
+        if ($nic.Status -eq 'Disabled' -and $Fix) {
+          Enable-NetAdapter -Name $nic.Name -Confirm:$false; Start-Sleep -Seconds 3; $Ansible.Changed = $true
+          $nic = Get-NetAdapter -Name $nic.Name
+          Add-R 'Adapter VMnet1' 'BEHOBEN' 'war deaktiviert - aktiviert'
+        } elseif ($nic.Status -eq 'Disabled') {
+          Add-R 'Adapter VMnet1' 'FEHLER' 'deaktiviert'
+        } else { Add-R 'Adapter VMnet1' 'OK' "Status $($nic.Status)" }
+      }
+
+      # --- 3. VMware-DHCP fuer VMnet1 + passende Host-IP ------------------------
+      $conf = Join-Path $env:ProgramData 'VMware\vmnetdhcp.conf'
+      if (-not (Test-Path -LiteralPath $conf)) {
+        Add-R 'DHCP VMnet1' 'FEHLER' "$conf fehlt - VMware-DHCP nicht eingerichtet"
+      } else {
+        $text = Get-Content -LiteralPath $conf -Raw
+        $opt = [System.Text.RegularExpressions.RegexOptions]::Singleline
+        $h = [regex]::Match($text, 'host\s+VMnet1\s*\{(.*?)\}', $opt)
+        if ($h.Success) { $hostIp = [regex]::Match($h.Groups[1].Value, 'fixed-address\s+([\d\.]+)').Groups[1].Value }
+        if (-not $hostIp) {
+          Add-R 'DHCP VMnet1' 'FEHLER' 'kein DHCP fuer VMnet1 - Virtual Network Editor > VMnet1 > "Use local DHCP service" anhaken'
+        } else {
+          foreach ($m in [regex]::Matches($text, 'subnet\s+([\d\.]+)\s+netmask\s+([\d\.]+)\s*\{', $opt)) {
+            $net = [System.Net.IPAddress]::Parse($m.Groups[1].Value).GetAddressBytes()
+            $mask = [System.Net.IPAddress]::Parse($m.Groups[2].Value).GetAddressBytes()
+            $ip = [System.Net.IPAddress]::Parse($hostIp).GetAddressBytes()
+            $match = $true
+            for ($i = 0; $i -lt 4; $i++) { if (($ip[$i] -band $mask[$i]) -ne $net[$i]) { $match = $false } }
+            if ($match) {
+              $subnet = $m.Groups[1].Value
+              $prefix = (($mask | ForEach-Object { [Convert]::ToString($_, 2) }) -join '').Replace('0', '').Length
+            }
+          }
+          Add-R 'DHCP VMnet1' 'OK' "Netz $subnet/$prefix, Host $hostIp"
+        }
+      }
+      if ($nic -and $hostIp) {
+        $cur = @(Get-NetIPAddress -InterfaceIndex $nic.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddress })
+        if ($cur -contains $hostIp) {
+          Add-R 'IP am Adapter VMnet1' 'OK' $hostIp
+        } elseif ($Fix) {
+          # z.B. statisch falsch gesetzt oder 169.254.x.x -> auf die vom VMware-DHCP erwartete Adresse setzen
+          Get-NetIPAddress -InterfaceIndex $nic.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
+          Set-NetIPInterface -InterfaceIndex $nic.ifIndex -Dhcp Disabled -ErrorAction SilentlyContinue
+          New-NetIPAddress -InterfaceIndex $nic.ifIndex -IPAddress $hostIp -PrefixLength $prefix -ErrorAction Stop | Out-Null
+          Restart-Service -Name VMnetDHCP -ErrorAction SilentlyContinue
+          $Ansible.Changed = $true
+          Add-R 'IP am Adapter VMnet1' 'BEHOBEN' "war '$($cur -join ', ')' - jetzt $hostIp/$prefix"
+        } else {
+          Add-R 'IP am Adapter VMnet1' 'FEHLER' "ist '$($cur -join ', ')', erwartet $hostIp"
+        }
+      }
+
+      }
+
+      # --- 4. Hyper-V / VBS (verhindert KVM in der GNS3 VM) ---------------------
+      $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+      if ($dg -and $dg.VirtualizationBasedSecurityStatus -eq 2) {
+        Add-R 'Hyper-V/VBS' 'WARNUNG' 'VBS/Speicher-Integritaet aktiv - KVM in der GNS3 VM evtl. nicht verfuegbar (Qemu-Geraete langsam)'
+      } else { Add-R 'Hyper-V/VBS' 'OK' 'nicht aktiv' }
+
+      # --- 5. Ressourcen --------------------------------------------------------
+      $os = Get-CimInstance Win32_OperatingSystem
+      $totalMb = [int]($os.TotalVisibleMemorySize / 1024)
+      if ($totalMb -lt ($RamMb + 2048)) { Add-R 'RAM' 'WARNUNG' "PC hat $totalMb MB, GNS3 VM braucht $RamMb MB + ~2 GB fuer Windows" }
+      else { Add-R 'RAM' 'OK' "$totalMb MB" }
+      if ($NeedImport) {
+        $drive = Split-Path -Qualifier $VmRoot
+        $free = [int]((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$drive'").FreeSpace / 1GB)
+        if ($free -lt 10) { Add-R 'Speicherplatz' 'FEHLER' "nur $free GB frei auf $drive (Import braucht ~10 GB)" }
+        else { Add-R 'Speicherplatz' 'OK' "$free GB frei auf $drive" }
+      }
+
+      $Ansible.Result = @{
+        report = @($report)
+        errors = @($report | Where-Object { $_.status -eq 'FEHLER' }).Count
+        vmnet1_subnet = $subnet; vmnet1_prefix = $prefix; vmnet1_host_ip = $hostIp
+      }
+    parameters:
+      Fix: "{{ gns3vm_fix_host | bool }}"
+      RamMb: "{{ gns3vm_ram_mb | int }}"
+      VmRoot: "{{ gns3vm_root }}"
+      NeedImport: "{{ gns3vm_mode == 'import' }}"
+      Lab: "{{ gns3vm_net_mode == 'lab' }}"
+  register: gns3vm_hostcheck
+
+- name: Ergebnis der Pruefung am PC
+  ansible.builtin.debug:
+    msg: "{{ gns3vm_hostcheck.result.report | map('dict2items') | map('map', attribute='value') | map('join', ' | ') | list }}"
+
+- name: Pruefung am PC muss ohne FEHLER sein
+  ansible.builtin.assert:
+    that: gns3vm_hostcheck.result.errors | int == 0
+    fail_msg: "Pruefung am PC: {{ gns3vm_hostcheck.result.errors }} FEHLER (siehe oben) - bitte beheben, dann erneut ausfuehren."
+    quiet: true
+
+- name: VMnet1-Netz merken (fuer die Pruefung der VM-IP)
+  ansible.builtin.set_fact:
+    gns3vm_vmnet1_subnet: "{{ gns3vm_hostcheck.result.vmnet1_subnet }}"
+    gns3vm_vmnet1_prefix: "{{ gns3vm_hostcheck.result.vmnet1_prefix }}"

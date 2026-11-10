@@ -1,0 +1,11 @@
+---
+# WinRM statt SSH
+ansible_connection: winrm
+ansible_port: 5986
+ansible_winrm_scheme: https
+ansible_winrm_transport: ntlm
+ansible_winrm_server_cert_validation: ignore   # selbstsigniertes Zertifikat (ConfigureRemotingForAnsible.ps1)
+ansible_winrm_read_timeout_sec: 120            # muss groesser als operation_timeout sein
+ansible_winrm_operation_timeout_sec: 100
+ansible_user: ansible
+ansible_password: "{{ vault_ansible_password }}"   # steht verschluesselt in Semaphore (Variable Group, Secret)

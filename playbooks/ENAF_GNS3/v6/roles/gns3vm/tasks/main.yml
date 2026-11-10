@@ -1,0 +1,66 @@
+---
+# Ablauf (v6):
+#   Preflight -> VM erkennen -> Pruefung am PC -> GNS3/VM freigeben
+#   -> [lab] Labornetz pruefen (PC-IP, VMware-Bridge, ist die VM-IP noch frei?)
+#   -> (Import) -> Hardware konfigurieren (lab: eth0 Bridged + feste MAC)
+#   -> [lab] feste IP in der GNS3 VM setzen und pruefen (kurzer Start als ansible-User)
+#   -> GNS3-Desktop einrichten, oeffnen, warten bis beide Punkte gruen sind, Ergebnis pruefen
+# Kein "Durchprobieren": jeder Schritt prueft sein Ergebnis und bricht sonst mit der genauen Ursache ab.
+- name: Netzmodus pruefen
+  ansible.builtin.assert:
+    that: gns3vm_net_mode in ['dev', 'lab']
+    fail_msg: "gns3vm_net_mode muss 'dev' oder 'lab' sein (ist '{{ gns3vm_net_mode }}')."
+    quiet: true
+
+- name: Preflight
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Vorhandene GNS3-VM erkennen
+  ansible.builtin.include_tasks: discover.yml
+
+- name: Pruefung am PC (VMware-Dienste, VMnet1/DHCP nur im dev-Modus, Ressourcen)
+  ansible.builtin.include_tasks: hostcheck.yml
+
+- name: GNS3 schliessen und laufende VM stoppen (Desktop-Integration)
+  ansible.builtin.include_tasks: release.yml
+  when: gns3vm_desktop_integration | bool
+
+- name: Labornetz pruefen (PC-IP, VMware-Bridge, VM-IP frei)
+  ansible.builtin.include_tasks: labnet.yml
+  when: gns3vm_net_mode == 'lab'
+
+- name: VM neu importieren (nur wenn noch nicht vorhanden)
+  ansible.builtin.include_tasks: import.yml
+  when: gns3vm_mode == 'import'
+
+- name: VM-Hardware konfigurieren
+  ansible.builtin.include_tasks: configure.yml
+  when: gns3vm_mode == 'import' or (gns3vm_apply_to_existing | bool)
+
+- name: Feste IP in der GNS3 VM setzen und pruefen
+  ansible.builtin.include_tasks: netcfg.yml
+  when: gns3vm_net_mode == 'lab'
+
+- name: GNS3-Desktop einrichten, oeffnen und auf "beide Punkte gruen" warten
+  ansible.builtin.include_tasks: desktop.yml
+  when: gns3vm_desktop_integration | bool
+
+- name: Beide Punkte muessen gruen sein
+  ansible.builtin.assert:
+    that: gns3vm_green_ok | default(false) | bool
+    fail_msg: >-
+      GNS3 VM wurde nicht gruen (siehe "Diagnose" oben). Haeufige Ursachen: VMware-Lizenz-/Erststart-Dialog am PC offen,
+      Hyper-V/VBS blockiert Nested VT, OVA-Version passt nicht zu GNS3. Nach der Behebung erneut ausfuehren.
+    quiet: true
+  when:
+    - gns3vm_desktop_integration | bool
+    - gns3vm_user_info.result.logged_on | default(false) | bool
+    - gns3vm_require_green | bool
+
+- name: VM starten und IP ermitteln (klassisch, ohne GNS3-Desktop)
+  ansible.builtin.include_tasks: start.yml
+  when: not (gns3vm_desktop_integration | bool)
+
+- name: GNS3-API und Version pruefen (klassisch, ohne GNS3-Desktop)
+  ansible.builtin.include_tasks: verify.yml
+  when: not (gns3vm_desktop_integration | bool)

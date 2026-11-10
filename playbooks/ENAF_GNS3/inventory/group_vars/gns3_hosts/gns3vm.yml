@@ -5,5 +5,5 @@ gns3vm_ova: 'C:\Users\junioradmin\Downloads\GNS3.VM.VMware.Workstation.2.2.56\GN
 gns3vm_root: 'C:\ENAF\VMs'
 gns3vm_cpu: 2
 gns3vm_ram_mb: 4096
-gns3vm_desktop_user: junioradmin   # Windows-User, der GNS3 benutzt (bitte pruefen)
+gns3vm_desktop_user: windows-11   # Windows-User, der GNS3 benutzt (bitte pruefen)
 gns3vm_gui: true                   # VMware Workstation mit der GNS3 VM sichtbar oeffnen (false = im Hintergrund)

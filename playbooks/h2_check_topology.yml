@@ -1,0 +1,11 @@
+---
+# ENAF Ziel-H2 - Lerntopologie pruefen (aendert nichts)
+# Semaphore: Survey-Variable "topologie", z.B. klasse1/plf_vorbereitung_novatech
+# CLI:       ansible-playbook -i inventory/ucs.yml playbooks/h2_check_topology.yml -e topologie=klasse1/plf_vorbereitung_novatech
+- name: "ENAF H2 - Topologie pruefen (aendert nichts)"
+  hosts: gns3_hosts
+  gather_facts: false
+  vars:
+    gns3topo_action: check
+  roles:
+    - gns3topo

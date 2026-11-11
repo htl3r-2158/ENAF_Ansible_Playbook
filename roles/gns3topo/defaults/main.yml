@@ -1,0 +1,38 @@
+---
+# ============================================================================
+# ENAF Ziel-H2 - Defaults der Rolle gns3topo (Topologie ueber die GNS3-API aufbauen)
+# Installationsabhaengiges (Template-Namen) steht in inventory/group_vars/gns3_hosts/gns3topo.yml
+# ============================================================================
+
+# Welche Topologie? Pfad unter topologies/ ohne .yml, z.B. klasse1/plf_vorbereitung_novatech
+# In Semaphore als Survey-Variable "topologie" abfragen.
+topologie: ""
+gns3topo_dir: "{{ (playbook_dir ~ '/../topologies') | ansible.builtin.realpath }}"   # = <Repo-Root>/topologies
+
+gns3topo_action: build            # build = aufbauen | check = nur pruefen | remove = Projekt loeschen
+gns3topo_design: true             # false = nur Geraete + Verbindungen (ohne Texte, Rahmen, Symbole, Linienstile)
+gns3topo_if_exists: skip          # Projekt gibt es schon: skip = nichts tun | replace = loeschen + neu | fail = Fehler
+gns3topo_start_nodes: false       # true = alle Geraete nach dem Aufbau starten
+gns3topo_cleanup_on_error: true   # halb aufgebautes Projekt bei einem Fehler wieder loeschen
+gns3topo_project_name: ""         # leer = Name aus der Topologie-Datei
+gns3topo_timeout: 60              # Sekunden pro API-Aufruf
+
+# --- Zugang zum lokalen GNS3-Server am Client ----------------------------------
+# Standard: das Skript liest Adresse, Benutzer und Passwort aus der gns3_server.ini des
+# Desktop-Users (so wie GNS3 selbst). Es muss kein Passwort in Semaphore oder im Repo stehen.
+gns3topo_desktop_user: "{{ gns3vm_desktop_user | default('') }}"
+gns3topo_conf_version: "{{ gns3vm_gns3_conf_version | default('2.2') }}"
+# Nur falls ein anderer GNS3-Server verwendet werden soll (z.B. zentraler Server):
+gns3topo_controller_url: ""       # z.B. http://10.0.76.61:80
+gns3topo_controller_user: ""
+gns3topo_controller_password: "{{ vault_gns3_controller_password | default('') }}"   # Semaphore: Variable Group > Secrets
+
+# type in der Topologie-Datei -> Name des GNS3-Templates (Edit > Preferences, exakt wie dort)
+gns3topo_templates:
+  iosv: "Cisco IOSv 15.9(3)M6"
+  iosvl2: "Cisco IOSvL2 15.2(20200924:215240)"
+  vpcs: "VPCS"
+  ethernet_switch: "Ethernet switch"
+  ethernet_hub: "Ethernet hub"
+  cloud: "Cloud"
+  nat: "NAT"

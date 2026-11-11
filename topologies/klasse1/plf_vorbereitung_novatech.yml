@@ -1,0 +1,342 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: PLF_Vorbereitung_NovaTech
+klasse: 1
+beschreibung: 'PLF-Vorbereitung Firmennetz NovaTech GmbH: Provider, Zentrale, 3 Standorte, statisches Routing'
+quelle: PLF_Vorbereitung_NovaTech.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2000
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 46
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: SW-INTERNET, type: ethernet_switch, x: -46, y: -463, symbol: ':/symbols/classic/ethernet_switch.svg', label: {x: -18, y: -25}}
+  - {name: DNS-Server, type: vpcs, x: -275, y: -447, symbol: ':/symbols/classic/server.svg', label: {x: -19, y: 72}}
+  - {name: Webserver, type: vpcs, x: 205, y: -447, symbol: ':/symbols/classic/server.svg', label: {x: -16, y: 72}}
+  - {name: R-PROVIDER, type: iosv, x: -43, y: -325, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: R-ZENTRALE, type: iosv, x: -43, y: -75, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: R-EMPFANG, type: iosv, x: -553, y: 225, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -100, y: 16}}
+  - {name: R-ENTWICKLUNG, type: iosv, x: -43, y: 225, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -136, y: 16}}
+  - {name: R-VERWALTUNG, type: iosv, x: 467, y: 225, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -129, y: 16}}
+  - {name: SW-EMPFANG, type: iosvl2, x: -546, y: 354, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -112, y: 12}}
+  - {name: SW-ENTWICKLUNG, type: iosvl2, x: -36, y: 354, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -149, y: 12}}
+  - {name: SW-VERWALTUNG, type: iosvl2, x: 474, y: 354, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -142, y: 12}}
+  - {name: PC-Empfang, type: vpcs, x: -553, y: 464, symbol: ':/symbols/classic/computer.svg', label: {x: -14, y: 61}}
+  - {name: Laptop-Entwicklung, type: vpcs, x: -43, y: 464, symbol: ':/symbols/classic/computer.svg', label: {x: -40, y: 61}}
+  - {name: PC-Verwaltung, type: vpcs, x: 467, y: 464, symbol: ':/symbols/classic/computer.svg', label: {x: -22, y: 61}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [R-PROVIDER, Gi0/1], b: [SW-INTERNET, Ethernet0]}
+  - {a: [DNS-Server, Ethernet0], b: [SW-INTERNET, Ethernet1]}
+  - {a: [Webserver, Ethernet0], b: [SW-INTERNET, Ethernet2]}
+  - {a: [R-ZENTRALE, Gi0/0], b: [R-PROVIDER, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-ZENTRALE, Gi0/1], b: [R-EMPFANG, Gi0/0], style: {width: 2, type: dash}}
+  - {a: [R-ZENTRALE, Gi0/2], b: [R-ENTWICKLUNG, Gi0/0], style: {width: 2, type: dash}}
+  - {a: [R-ZENTRALE, Gi0/3], b: [R-VERWALTUNG, Gi0/0], style: {width: 2, type: dash}}
+  - {a: [R-EMPFANG, Gi0/1], b: [SW-EMPFANG, Gi0/0]}
+  - {a: [SW-EMPFANG, Gi0/1], b: [PC-Empfang, Ethernet0]}
+  - {a: [R-ENTWICKLUNG, Gi0/1], b: [SW-ENTWICKLUNG, Gi0/0]}
+  - {a: [SW-ENTWICKLUNG, Gi0/1], b: [Laptop-Entwicklung, Ethernet0]}
+  - {a: [R-VERWALTUNG, Gi0/1], b: [SW-VERWALTUNG, Gi0/0]}
+  - {a: [SW-VERWALTUNG, Gi0/1], b: [PC-Verwaltung, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -370, y: -552, z: -1, rect: {w: 720, h: 330, fill: '#f8cecc', stroke: '#b85450', stroke_width: 2}}
+  - {x: -210, y: -152, z: -1, rect: {w: 400, h: 230, fill: '#e1d5e7', stroke: '#9673a6', stroke_width: 2}}
+  - {x: -730, y: 138, z: -1, rect: {w: 420, h: 470, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 2}}
+  - {x: -220, y: 138, z: -1, rect: {w: 420, h: 470, fill: '#d5e8d4', stroke: '#82b366', stroke_width: 2}}
+  - {x: 290, y: 138, z: -1, rect: {w: 420, h: 470, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -1130, y: -608, z: 3, text: 'PLF-Vorbereitung – Firmennetz NovaTech GmbH        Name: ____________________    Datum: __________    Klasse: ________', font: {family: Arial, size: 15.0, bold: true}, w: 1319, h: 32}
+  - x: -358
+    y: -544
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 191
+    h: 43
+    text: |-
+      INTERNET / PROVIDER
+      9.9.9.0/24
+  - x: -198
+    y: -144
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 111
+    h: 43
+    text: |-
+      ZENTRALE
+      (Serverraum)
+  - x: -718
+    y: 146
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 214
+    h: 43
+    text: |-
+      EMPFANG  (Erdgeschoss)
+      10.11.x.0/26
+  - x: -208
+    y: 146
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 132
+    h: 60
+    text: |-
+      ENTWICKLUNG
+      (1. Stock)
+      10.12.x.128/25
+  - x: 493
+    y: 146
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 208
+    h: 43
+    text: |-
+      VERWALTUNG  (2. Stock)
+      10.13.x.224/27
+  - x: -298
+    y: -348
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 97
+    h: 39
+    text: |-
+      9.9.9.9 /24
+      GW 9.9.9.254
+  - x: 172
+    y: -348
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 117
+    h: 55
+    text: |-
+      www.novatech.at
+      9.9.9.80 /24
+      GW 9.9.9.254
+  - {x: -182, y: -314, z: 3, text: 'Gi0/1: 9.9.9.254 /24', font: {family: Arial, size: 10.0}, w: 134, h: 24}
+  - x: -131
+    y: -191
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 112
+    h: 39
+    text: |-
+      V-ISP
+      81.217.64.32/28
+  - {x: -83, y: -258, z: 3, text: Gi0/0  .33, font: {family: Arial, size: 9.0}, w: 66, h: 22}
+  - {x: -2, y: -118, z: 3, text: Gi0/0  .46, font: {family: Arial, size: 9.0}, w: 66, h: 22}
+  - x: -354
+    y: 44
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 104
+    h: 39
+    text: |-
+      V-EMP
+      172.31.x.32/30
+  - {x: -117, y: 25, z: 3, text: Gi0/1  .H ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - {x: -434, y: 211, z: 3, text: Gi0/0  .N ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - x: 230
+    y: 44
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 104
+    h: 39
+    text: |-
+      V-VER
+      172.31.x.40/30
+  - {x: 4, y: 25, z: 3, text: Gi0/3  .H ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - {x: 320, y: 211, z: 3, text: Gi0/0  .N ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - x: -123
+    y: 84
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 104
+    h: 39
+    text: |-
+      V-ENT
+      172.31.x.36/30
+  - {x: -2, y: 107, z: 3, text: Gi0/2  .H ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - {x: -2, y: 182, z: 3, text: Gi0/0  .N ____, font: {family: Arial, size: 9.0}, w: 94, h: 22}
+  - {x: -478, y: 248, z: 3, text: 'Gi0/1: .H ______', font: {family: Arial, size: 10.0}, w: 117, h: 24}
+  - x: -484
+    y: 360
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 132
+    h: 39
+    text: |-
+      Vlan1: .H-1 ______
+      Gateway: ______
+  - x: -611
+    y: 552
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 182
+    h: 39
+    text: |-
+      IP: .N ______
+      GW: ______   DNS: 9.9.9.9
+  - {x: 32, y: 248, z: 3, text: 'Gi0/1: .H ______', font: {family: Arial, size: 10.0}, w: 117, h: 24}
+  - x: 26
+    y: 360
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 132
+    h: 39
+    text: |-
+      Vlan1: .H-1 ______
+      Gateway: ______
+  - x: -101
+    y: 552
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 182
+    h: 39
+    text: |-
+      IP: .N ______
+      GW: ______   DNS: 9.9.9.9
+  - {x: 542, y: 248, z: 3, text: 'Gi0/1: .H ______', font: {family: Arial, size: 10.0}, w: 117, h: 24}
+  - x: 536
+    y: 360
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 132
+    h: 39
+    text: |-
+      Vlan1: .H-1 ______
+      Gateway: ______
+  - x: 409
+    y: 552
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 182
+    h: 39
+    text: |-
+      IP: .N ______
+      GW: ______   DNS: 9.9.9.9
+  - {x: 230, y: -152, z: 2, rect: {w: 386, h: 92, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 1}}
+  - x: 237
+    y: -145
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 373
+    h: 78
+    text: |-
+      STATISCHE ROUTEN (Beispiele)
+      R-ZENTRALE ins Empfang-Netz:
+      ip route 10.11.x.0 255.255.255.192 172.31.x.33
+      Default-Route R-ZENTRALE:
+      ip route 0.0.0.0 0.0.0.0 81.217.64.33
+  - {x: -730, y: -532, z: 2, rect: {w: 228, h: 130, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -723
+    y: -525
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 215
+    h: 117
+    text: |-
+      x = Katalognummer:  ______
+      N = niedrigste Hostadresse
+      H = höchste Hostadresse
+      H-1 = zweithöchste Hostadresse
+    
+      DNS-Server für alle Endgeräte:
+      9.9.9.9
+  - {x: -1130, y: -552, z: 2, rect: {w: 360, h: 99, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -1123
+    y: -545
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 297
+    h: 86
+    text: |-
+      PLF-VORBEREITUNG  (Dauer: 100 Minuten)
+      Angabe zuerst gründlich lesen, Protokoll
+      parallel führen, regelmäßig speichern.
+      Tipp: Grundkonfiguration bringt schnelle
+      Prozente.
+  - {x: -1130, y: -439, z: 2, rect: {w: 360, h: 269, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1123
+    y: -432
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 271
+    h: 256
+    text: |-
+      AUFGABENSTELLUNG
+      1. Grundkonfiguration aller Router und
+          Switches (Hostname, enable secret,
+          Console + VTY, Banner, Passwörter
+          verschlüsseln, no ip domain-lookup)
+      2. IP-Adressen errechnen, IP-Tabelle und
+          Netzwerkplan ausfüllen
+      3. Router-Schnittstellen konfigurieren
+      4. Switches: Management-IP (Vlan1)
+          + Default-Gateway
+      5. Endgeräte statisch konfigurieren
+          (DNS 9.9.9.9)
+      6. Statische Routen und Default-Routen
+          mit Next-Hop-IP-Adresse
+      7. Konnektivitätstests, Ping-Tabelle
+          ausfüllen
+  - {x: -1130, y: -155, z: 2, rect: {w: 360, h: 146, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1123
+    y: -148
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 237
+    h: 132
+    text: |-
+      ROUTING – ÜBERLEGE ZUERST
+      Wo brauchst du spezifische Routen,
+      wo reicht eine Default-Route?
+      Immer mit Next-Hop-IP-Adresse.
+    
+      R-PROVIDER gehört dem Provider:
+      nur Interfaces konfigurieren, keine
+      Routen in private Netze.
+  - {x: 760, y: -552, z: 2, rect: {w: 371, h: 328, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - {x: 760, y: -210, z: 2, rect: {w: 371, h: 119, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 767
+    y: -203
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 357
+    h: 106
+    text: |-
+      PING-TABELLE   (eintragen: ja / nein)
+      Quelle \ Ziel   PC-E  LAP-E  PC-V  DNS  WEB
+      PC-Empfang       --   ____   ____  ____ ____
+      Laptop-Entw.    ____   --    ____  ____ ____
+      PC-Verwaltung   ____  ____    --   ____ ____
+      DNS-Server      ____  ____   ____   --  ____
+      Webserver       ____  ____   ____  ____  --
+  - {x: 760, y: -76, z: 2, rect: {w: 368, h: 161, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 767
+    y: -69
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 354
+    h: 148
+    text: |-
+      HINWEISE GNS3 / IOSv
+      rot = Provider-Link,  gestrichelt = Router-Router
+      IOSv hat keine Serial-Interfaces, alle Links sind Gi.
+      Neue Router-Interfaces: no shutdown nicht vergessen!
+      Switch-IP (IOSvL2): interface vlan 1, no shutdown,
+         ip default-gateway <Router-IP>
+      VPCS:  ip <IP>/<Präfix> <Gateway>,  ip dns 9.9.9.9,
+         save,  ping <Ziel>
+      Portnamen einblenden: View > Show interface labels

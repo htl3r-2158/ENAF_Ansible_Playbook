@@ -17,9 +17,9 @@ Alle Pfade relativ zum Repo-Root (gilt mit der Root-`ansible.cfg`).
 Die Gruppe `windows` (von den H3-Playbooks verwendet) ist eine Untergruppe von `gns3_hosts`,
 dadurch kommt jeder PC nur einmal vor und alle Ziele nutzen dieselbe WinRM-Verbindung (HTTPS 5986).
 
-Beispiel ohne Semaphore:
+Beispiel ohne Semaphore (`secrets.yml` = mit ansible-vault verschluesselte Datei mit `vault_ansible_password`, nicht committen):
 
-    ansible-playbook -i inventory/ucs.yml playbooks/h1_check_client.yml -e vault_ansible_password=...
-    ansible-playbook -i inventory/ucs.yml playbooks/h1_deploy_gns3vm_v6.yml -e vault_ansible_password=...
+    ansible-playbook -i inventory/ucs.yml playbooks/h1_check_client.yml -e @secrets.yml --ask-vault-pass
+    ansible-playbook -i inventory/ucs.yml playbooks/h1_deploy_gns3vm_v6.yml -e @secrets.yml --ask-vault-pass
 
 Passwörter stehen **nicht** im Repo, sondern in Semaphore unter *Variable Groups > Secrets* (`vault_ansible_password`).

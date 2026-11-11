@@ -10,7 +10,7 @@ und betreibt Ansible Semaphore als Docker-Stack. Alles aus GitHub.
     pipx ensurepath && exec $SHELL -l
     ansible --version
 
-    git clone https://github.com/htl3r-2158/ENAF_Ansible_Playbook && cd ubuntu-ansible
+    git clone https://github.com/htl3r-2158/ENAF_Ansible_Playbook && cd ENAF_Ansible_Playbook
     ansible-galaxy collection install -r collections/requirements.yml
 
     cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
@@ -48,6 +48,26 @@ In der Weboberfläche:
 
 Hinweis: Der Server-User braucht passwortloses sudo (Standard beim ersten Ubuntu-User, sonst `/etc/sudoers.d/` anpassen),
 sonst `ansible_become_password` im Vault ergänzen.
+
+## ENAF-Ziele (Windows-Clients mit GNS3)
+
+Inventory: `inventory/ucs.yml` (Test-Client) bzw. `inventory/labor.yml` (Raum 076/061).
+WinRM-Verbindung aus `inventory/group_vars/gns3_hosts/connection.yml`, Passwort `vault_ansible_password` aus Semaphore.
+Einmal pro Client vorher: `bootstrap/Enable-AnsibleWinRM.ps1` als Administrator ausführen.
+
+| Ziel | Playbook | Zweck |
+|---|---|---|
+| H1 | `playbooks/h1_check_client.yml` | Client prüfen, ändert nichts (WinRM, Admin, VMware, GNS3, OVA, RAM/CPU) |
+| H1 | `playbooks/h1_deploy_gns3vm_v4.yml` | GNS3 VM bereitstellen, Version 4 (Host-Only/NAT), Rolle `gns3vm_v4` |
+| H1 | `playbooks/h1_deploy_gns3vm_v6.yml` | GNS3 VM bereitstellen, Version 6 (dev oder Labormodus), Rolle `gns3vm_v6` |
+| H2 | `playbooks/h2_check_topology.yml` | Lerntopologie prüfen, ändert nichts (Survey-Variable `topologie`) |
+| H2 | `playbooks/h2_deploy_topology.yml` | Lerntopologie aus `topologies/` in GNS3 aufbauen, Rolle `gns3topo` |
+| H2 | `playbooks/h2_remove_topology.yml` | Lerntopologie (GNS3-Projekt) am Client löschen |
+| H3 | `playbooks/gns3_config_backup.yml` | Router-Konfigurationen aus GNS3 sichern |
+| H3 | `playbooks/gns3_discover.yml` | geöffnete GNS3-Projekte und Nodes anzeigen |
+| – | `playbooks/win_test.yml` | WinRM-Verbindungstest |
+
+Details: `docs/H1_GNS3VM.md`, `docs/H2_Topologien.md`. Neue Topologie aus einem GNS3-Projekt: `tools/gns3_to_yaml.py`.
 
 ## Struktur
 

@@ -37,7 +37,7 @@ Voraussetzung: H1 lief auf dem Client, GNS3 ist offen und beide Punkte sind grü
 
 | Bereich | Eintrag |
 |---|---|
-| Repository, Inventory, Variable Group | wie bei H1: `ENAF Ansible Playbook`, `UCS Client`, `ENAF Secrets` |
+| Repository, Inventory, Variable Group | wie bei H1: `ENAF Ansible Playbook`, Inventory `windows`, Variable Group `windows` |
 | Task Templates > New (3×) | `H2 Check`: `playbooks/h2_check_topology.yml` · `H2 Topologie aufbauen`: `playbooks/h2_deploy_topology.yml` · `H2 Topologie entfernen`: `playbooks/h2_remove_topology.yml` |
 | bei allen drei: **Survey Variables** | Name `topologie`, Titel „Topologie (z. B. klasse1/plf_vorbereitung_novatech)“, Pflichtfeld |
 

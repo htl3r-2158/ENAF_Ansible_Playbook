@@ -1,7 +1,7 @@
 ---
 # ENAF Ziel-H2 - Lerntopologie entfernen (Projekt loeschen)
 # Semaphore: Survey-Variable "topologie", z.B. klasse1/plf_vorbereitung_novatech
-# CLI:       ansible-playbook -i inventory/ucs.yml playbooks/h2_remove_topology.yml -e topologie=klasse1/plf_vorbereitung_novatech
+# CLI:       ansible-playbook -i inventory/windows.yml playbooks/h2_remove_topology.yml -e topologie=klasse1/plf_vorbereitung_novatech
 - name: "ENAF H2 - Topologie entfernen (Projekt loeschen)"
   hosts: gns3_hosts
   gather_facts: false

@@ -78,6 +78,8 @@
       IfExists: "{{ gns3topo_if_exists }}"
       StartNodes: "{{ gns3topo_start_nodes | bool }}"
       CleanupOnError: "{{ gns3topo_cleanup_on_error | bool }}"
+      UploadImages: "{{ gns3topo_upload_images | bool }}"
+      UploadTimeoutSec: "{{ gns3topo_upload_timeout | int }}"
       TimeoutSec: "{{ gns3topo_timeout | int }}"
   register: gns3topo_run
   failed_when: false                 # Ergebnis wird unten ausgegeben und ausgewertet

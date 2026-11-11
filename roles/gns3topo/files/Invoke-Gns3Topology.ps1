@@ -17,6 +17,8 @@ param(
     [ValidateSet('skip', 'replace', 'fail')][string]$IfExists = 'skip',
     [bool]$StartNodes = $false,
     [bool]$CleanupOnError = $true,
+    [bool]$UploadImages = $true,           # fehlende QEMU-Images vom PC in die GNS3 VM hochladen
+    [int]$UploadTimeoutSec = 1800,
     [int]$TimeoutSec = 60
 )
 $ErrorActionPreference = 'Stop'
@@ -35,7 +37,7 @@ $res.project = $plan.project.name
 # Zugang zum lokalen GNS3-Server
 # ---------------------------------------------------------------------------
 function Get-ServerIni([string]$Dir) {
-    $r = @{ port = 3080; host = ''; auth = $false; user = ''; password = ''; found = $false }
+    $r = @{ port = 3080; host = ''; auth = $false; user = ''; password = ''; images_path = ''; found = $false }
     $ini = Join-Path $Dir 'gns3_server.ini'
     if (-not (Test-Path -LiteralPath $ini)) { $ini = Join-Path $Dir 'gns3_server.conf' }
     if (-not (Test-Path -LiteralPath $ini)) { return $r }
@@ -49,11 +51,17 @@ function Get-ServerIni([string]$Dir) {
         elseif ($l -match '^\s*auth\s*=\s*(\S+)') { $r.auth = $Matches[1] -match '^(true|1|yes)$' }
         elseif ($l -match '^\s*user\s*=\s*(.*)$') { $r.user = $Matches[1].Trim() }
         elseif ($l -match '^\s*password\s*=\s*(.*)$') { $r.password = $Matches[1].Trim() }
+        elseif ($l -match '^\s*images_path\s*=\s*(.*)$') { $r.images_path = $Matches[1].Trim() }
     }
     return $r
 }
 
-if (-not $ControllerUrl) {
+$home_ = ''
+$script:ImageDirs = @()                    # Images-Ordner von GNS3 am PC (fuer den Upload in die GNS3 VM)
+if ($ControllerUrl) {
+    $warn.Add('gns3topo_controller_url gesetzt - fehlende Images werden nicht am PC gesucht')
+}
+else {
     if (-not $ConfDir) {
         if (-not $DesktopUser) { throw 'gns3topo_desktop_user (bzw. gns3vm_desktop_user) ist leer - wessen GNS3 soll verwendet werden?' }
         $prof = @(Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue |
@@ -67,6 +75,12 @@ if (-not $ControllerUrl) {
     if (-not $target -or $target -in @('localhost', '0.0.0.0', '::', 'None')) { $target = '127.0.0.1' }
     $ControllerUrl = 'http://{0}:{1}' -f $target, $ini.port
     if ($ini.auth -and -not $ControllerUser) { $ControllerUser = $ini.user; $ControllerPassword = $ini.password }
+    if ($ini.images_path) { $script:ImageDirs = @([Environment]::ExpandEnvironmentVariables($ini.images_path)) }
+    else {
+        # ...\AppData\Roaming\GNS3\<ver> -> Profilordner
+        if (-not $home_) { $home_ = Split-Path (Split-Path (Split-Path (Split-Path $ConfDir -Parent) -Parent) -Parent) -Parent }
+        if ($home_) { $script:ImageDirs = @((Join-Path $home_ 'GNS3\images'), (Join-Path $home_ 'Documents\GNS3\images')) }
+    }
 }
 $script:Base = $ControllerUrl.TrimEnd('/')
 $script:Headers = @{ Accept = 'application/json' }
@@ -88,19 +102,52 @@ function Invoke-Gns3([string]$Method, [string]$Path, $Body = $null) {
         if ($r -is [System.Array]) { foreach ($i in $r) { $i }; return }
         return $r
     }
-    catch {
-        $detail = $null
-        if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $detail = $_.ErrorDetails.Message }
-        elseif ($_.Exception.Response -and ($_.Exception.Response | Get-Member -Name GetResponseStream)) {
-            try { $detail = (New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() } catch { }
-        }
-        if ($detail) { try { $j = $detail | ConvertFrom-Json; if ($j.message) { $detail = $j.message } } catch { } }
-        $code = ''
-        if ($_.Exception.Response) { try { $code = [int]$_.Exception.Response.StatusCode } catch { } }
-        $hint = ''
-        if ($code -eq 401) { $hint = ' (Anmeldung abgelehnt: Benutzer/Passwort des lokalen GNS3-Servers pruefen)' }
-        throw ('{0} {1} -> {2} {3}{4}' -f $Method, $Path, $_.Exception.Message, $detail, $hint).Trim()
+    catch { throw (Format-Gns3Error $_ $Method $Path) }
+}
+
+# Fehlermeldung der GNS3-API lesbar machen (gemeinsam fuer Invoke-Gns3 und den Image-Upload)
+function Format-Gns3Error($Err, [string]$Method, [string]$Path) {
+    $detail = $null
+    if ($Err.ErrorDetails -and $Err.ErrorDetails.Message) { $detail = $Err.ErrorDetails.Message }
+    elseif ($Err.Exception.Response -and ($Err.Exception.Response | Get-Member -Name GetResponseStream)) {
+        try { $detail = (New-Object IO.StreamReader($Err.Exception.Response.GetResponseStream())).ReadToEnd() } catch { }
     }
+    if ($detail) { try { $j = $detail | ConvertFrom-Json; if ($j.message) { $detail = $j.message } } catch { } }
+    $code = ''
+    if ($Err.Exception.Response) { try { $code = [int]$Err.Exception.Response.StatusCode } catch { } }
+    $hint = ''
+    if ($code -eq 401) { $hint = ' (Anmeldung abgelehnt: Benutzer/Passwort des lokalen GNS3-Servers pruefen)' }
+    return ('{0} {1} -> {2} {3}{4}' -f $Method, $Path, $Err.Exception.Message, $detail, $hint).Trim()
+}
+
+# --- QEMU-Images: fehlen sie in der GNS3 VM, werden sie vom PC hochgeladen ----------------
+$script:ImageFields = @('hda_disk_image', 'hdb_disk_image', 'hdc_disk_image', 'hdd_disk_image', 'cdrom_image', 'bios_image', 'kernel_image', 'initrd')
+
+# Image-Dateinamen eines Templates (nur QEMU): @{ name = <Dateiname>; raw = <Wert im Template> }
+function Get-TemplateImages($Template) {
+    if ([string]$Template.template_type -ne 'qemu') { return }
+    foreach ($f in $script:ImageFields) {
+        $v = [string]$Template.$f
+        if ($v.Trim()) { @{ name = [IO.Path]::GetFileName($v.Replace('/', '\')); raw = $v } }
+    }
+}
+
+# Image am PC suchen: <ImagesDir>\QEMU\<name>, <ImagesDir>\<name>, dann absoluter Pfad aus dem Template
+function Find-LocalImage([string]$Name, [string]$Raw, [string[]]$Dirs) {
+    $cand = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($d in @($Dirs)) { if ($d) { $cand.Add((Join-Path $d ('QEMU\' + $Name))); $cand.Add((Join-Path $d $Name)) } }
+    if ($Raw -and [IO.Path]::IsPathRooted($Raw)) { $cand.Add($Raw) }
+    foreach ($c in $cand) { if (Test-Path -LiteralPath $c -PathType Leaf) { return @{ path = $c; searched = @($cand) } } }
+    return @{ path = $null; searched = @($cand) }
+}
+
+function Send-Gns3Image([string]$ComputeId, [string]$Name, [string]$File) {
+    $path = "/computes/$ComputeId/qemu/images/" + [uri]::EscapeDataString($Name)
+    try {
+        Invoke-RestMethod -Method POST -Uri ($script:Base + '/v2' + $path) -InFile $File -ContentType 'application/octet-stream' `
+            -Headers $script:Headers -TimeoutSec $UploadTimeoutSec -UseBasicParsing | Out-Null
+    }
+    catch { throw (Format-Gns3Error $_ 'POST' $path) }
 }
 
 function Normalize-Port([string]$n) {
@@ -156,13 +203,50 @@ try {
     # --- Templates -------------------------------------------------------------------
     $templates = @(Invoke-Gns3 GET '/templates')
     $tid = @{}
+    $usedTemplates = New-Object 'System.Collections.Generic.List[object]'
     foreach ($tn in @($plan.templates)) {
         $t = @($templates | Where-Object { $_.name -ceq $tn }) | Select-Object -First 1
         if (-not $t) { $t = @($templates | Where-Object { $_.name -eq $tn }) | Select-Object -First 1 }
-        if ($t) { $tid[$tn] = [string]$t.template_id; Log "Template '$tn' gefunden" }
+        if ($t) { $tid[$tn] = [string]$t.template_id; $usedTemplates.Add($t); Log "Template '$tn' gefunden" }
         else {
             $avail = (@($templates | Sort-Object name | ForEach-Object { $_.name }) -join ' | ')
             $errs.Add("Template '$tn' fehlt in GNS3. Vorhanden: $avail")
+        }
+    }
+
+    # --- QEMU-Images in der GNS3 VM vorhanden? -------------------------------------------
+    $uploads = New-Object 'System.Collections.Generic.List[object]'
+    $needed = @{}                                          # Dateiname -> Rohwert aus dem Template
+    foreach ($t in $usedTemplates) { foreach ($img in @(Get-TemplateImages $t)) { if (-not $needed.ContainsKey($img.name)) { $needed[$img.name] = $img.raw } } }
+    if ($needed.Count -gt 0) {
+        foreach ($cid in @($plan.computes | Where-Object { $_ -ne 'local' })) {
+            $c = @($computes | Where-Object { $_.compute_id -eq $cid -and $_.connected }) | Select-Object -First 1
+            if (-not $c) { continue }                          # Fehler dazu steht schon oben
+            $have = @{}
+            foreach ($i in @(Invoke-Gns3 GET "/computes/$cid/qemu/images")) { $have[[IO.Path]::GetFileName(([string]$i.filename).Replace('/', '\'))] = $true }
+            foreach ($name in @($needed.Keys | Sort-Object)) {
+                if ($have.ContainsKey($name)) { continue }
+                $loc = Find-LocalImage $name $needed[$name] $script:ImageDirs
+                if (-not $loc.path) {
+                    $errs.Add("Image $name fehlt in der GNS3 VM ('$cid') und am PC (gesucht: $($loc.searched -join ', ')). In GNS3 einmal ein Geraet dieses Templates per Hand anlegen.")
+                    continue
+                }
+                $mb = [math]::Round((Get-Item -LiteralPath $loc.path).Length / 1MB, 1)
+                if (-not $UploadImages) { $errs.Add("Image $name fehlt in der GNS3 VM ('$cid') - am PC vorhanden ($($loc.path), $mb MB), Upload ist abgeschaltet (gns3topo_upload_images=false)") }
+                elseif ($Action -eq 'check') { $warn.Add("Image $name fehlt in der GNS3 VM ('$cid') - wird beim Aufbau hochgeladen (gefunden: $($loc.path), $mb MB)") }
+                else { $uploads.Add(@{ compute = $cid; name = $name; path = $loc.path; mb = $mb }) }
+            }
+        }
+    }
+
+    # --- fehlende Images hochladen (auch wenn das Projekt schon existiert: sonst laesst es
+    #     sich nach einem neuen Import der GNS3 VM in GNS3 nicht mehr oeffnen) ------------------
+    if ($errs.Count -eq 0) {
+        foreach ($u in $uploads) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            Send-Gns3Image $u.compute $u.name $u.path
+            $Ansible.Changed = $true
+            Log ("Image {0} in die GNS3 VM hochgeladen ({1} MB, {2} s)" -f $u.name, $u.mb, [int]$sw.Elapsed.TotalSeconds)
         }
     }
 

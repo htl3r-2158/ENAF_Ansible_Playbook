@@ -16,6 +16,8 @@ gns3topo_start_nodes: false       # true = alle Geraete nach dem Aufbau starten
 gns3topo_cleanup_on_error: true   # halb aufgebautes Projekt bei einem Fehler wieder loeschen
 gns3topo_project_name: ""         # leer = Name aus der Topologie-Datei
 gns3topo_timeout: 60              # Sekunden pro API-Aufruf
+gns3topo_upload_images: true      # fehlende QEMU-Images (z.B. IOSv) vom PC in die GNS3 VM hochladen
+gns3topo_upload_timeout: 1800     # Sekunden pro Image-Upload
 
 # --- Zugang zum lokalen GNS3-Server am Client ----------------------------------
 # Standard: das Skript liest Adresse, Benutzer und Passwort aus der gns3_server.ini des

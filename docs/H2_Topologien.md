@@ -52,6 +52,12 @@ Optionale Extra Variables (im Template oder beim Start):
 | `gns3topo_start_nodes` | `false` | `true` = alle Geräte nach dem Aufbau starten |
 | `gns3topo_project_name` | Name aus der Datei | anderer Projektname in GNS3 |
 
+## Fehlende Images
+Die Router und Switches (IOSv, IOSvL2) laufen in der GNS3 VM. Nach einem frischen Import der VM durch H1 fehlen dort die Image-Dateien (`.qcow2`).
+H2 prüft das vor dem Aufbau: **H2 Check** meldet fehlende Images als Warnung, **H2 Topologie aufbauen** lädt sie automatisch vom PC in die GNS3 VM hoch – auch wenn das Projekt schon existiert (danach lässt es sich in GNS3 wieder öffnen).
+Gesucht wird im `images_path` aus der `gns3_server.ini`, sonst in `<Profil>\GNS3\images` und `<Profil>\Documents\GNS3\images` (jeweils auch im Unterordner `QEMU`).
+Der erste Aufbau nach einem VM-Import dauert dadurch länger. Abschalten mit `gns3topo_upload_images: false`.
+
 ## Reihenfolge beim ersten Test
 1. **H2 Check** mit `klasse1/plf_vorbereitung_novatech`. Meldet er ein fehlendes Template, steht in der Ausgabe die Liste aller Templates am Client. Den passenden Namen in `inventory/group_vars/gns3_hosts/gns3topo.yml` eintragen.
 2. **H2 Topologie aufbauen**. Am Ende steht `Kontrolle OK`.

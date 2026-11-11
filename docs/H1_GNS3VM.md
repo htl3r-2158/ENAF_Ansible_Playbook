@@ -14,8 +14,8 @@ Alle Pfade relativ zum Repo-Root (gilt mit der Root-`ansible.cfg`).
 | `inventory/group_vars/labor/` | Einstellungen nur für den Labormodus |
 | `collections/requirements.yml` | wird von Semaphore vor jedem Lauf installiert |
 
-Die Gruppe `windows` (von den H3-Playbooks verwendet) ist eine Untergruppe von `gns3_hosts`,
-dadurch kommt jeder PC nur einmal vor und alle Ziele nutzen dieselbe WinRM-Verbindung (HTTPS 5986).
+H1/H2 verwenden die Gruppe `gns3_hosts` (WinRM HTTPS 5986). Die H3/H4-Playbooks verwenden weiterhin
+`inventory/windows.yml` mit der Gruppe `windows` (WinRM HTTP 5985, Variable Group `windows` in Semaphore).
 
 Beispiel ohne Semaphore (`secrets.yml` = mit ansible-vault verschluesselte Datei mit `vault_ansible_password`, nicht committen):
 

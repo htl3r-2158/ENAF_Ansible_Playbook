@@ -1,13 +1,11 @@
 ---
-# ENAF - Inventory fuer den Test auf dem UCS-Blade (ESXi 10.40.1.33), gilt fuer H1, H2 und H3.
+# ENAF H1/H2 - Inventory fuer den Test auf dem UCS-Blade (ESXi 10.40.1.33)
 # ansible_host = IP, die das Skript bootstrap/Enable-AnsibleWinRM.ps1 am Ende anzeigt.
-# Gruppe "windows" (H3-Playbooks) ist Untergruppe von "gns3_hosts" (H1/H2): jeder PC steht nur einmal hier,
-# die WinRM-Verbindung kommt fuer alle aus group_vars/gns3_hosts/connection.yml (HTTPS 5986).
+# Verbindung: group_vars/gns3_hosts/connection.yml (WinRM HTTPS 5986, vault_ansible_password aus Semaphore).
+# H3/H4 (Backup, Discover, Restore, Windows Test) verwenden inventory/windows.yml.
 all:
   children:
     gns3_hosts:
-      children:
-        windows:
-          hosts:
-            ucs-client0:                   # Windows 11 Client_ENAF_Client0 (DESKTOP-EURSJTJ)
-              ansible_host: 192.168.10.123
+      hosts:
+        ucs-client0:                       # Windows 11 Client_ENAF_Client0 (DESKTOP-EURSJTJ)
+          ansible_host: 192.168.10.123

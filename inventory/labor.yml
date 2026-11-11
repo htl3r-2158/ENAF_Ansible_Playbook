@@ -3,54 +3,52 @@
 # Adresskonzept (PLF): PC = 10.0.76.X, GNS3 VM = 10.0.76.(X + 60), Maske /24
 #   Raum 076: X = 1..20    -> GNS3 VM 10.0.76.61..80
 #   Raum 061: X = 101..116 -> GNS3 VM 10.0.76.161..176
-# Gruppen: gns3_hosts (H1/H2) > windows (H3) > labor > raum076 / raum061 - jeder PC nur einmal.
+# Gruppen: gns3_hosts (H1/H2) > labor > raum076 / raum061
 # Nur PCs eintragen, die es wirklich gibt. Der Lehrer-PC (Ansible-Controller) gehoert NICHT hierher.
 # Aufruf: ansible-playbook -i inventory/labor.yml playbooks/h1_deploy_gns3vm_v6.yml --ask-vault-pass [-l raum076]
 all:
   children:
     gns3_hosts:
       children:
-        windows:                   # H3-Playbooks (hosts: windows) laufen damit auf allen Labor-PCs
+        labor:
           children:
-            labor:
-              children:
-                raum076:
-                  hosts:
-                    r076-pc01: { ansible_host: 10.0.76.1 }
-                    r076-pc02: { ansible_host: 10.0.76.2 }
-                    r076-pc03: { ansible_host: 10.0.76.3 }
-                    r076-pc04: { ansible_host: 10.0.76.4 }
-                    r076-pc05: { ansible_host: 10.0.76.5 }
-                    r076-pc06: { ansible_host: 10.0.76.6 }
-                    r076-pc07: { ansible_host: 10.0.76.7 }
-                    r076-pc08: { ansible_host: 10.0.76.8 }
-                    r076-pc09: { ansible_host: 10.0.76.9 }
-                    r076-pc10: { ansible_host: 10.0.76.10 }
-                    r076-pc11: { ansible_host: 10.0.76.11 }
-                    r076-pc12: { ansible_host: 10.0.76.12 }
-                    r076-pc13: { ansible_host: 10.0.76.13 }
-                    r076-pc14: { ansible_host: 10.0.76.14 }
-                    r076-pc15: { ansible_host: 10.0.76.15 }
-                    r076-pc16: { ansible_host: 10.0.76.16 }
-                    r076-pc17: { ansible_host: 10.0.76.17 }
-                    r076-pc18: { ansible_host: 10.0.76.18 }
-                    r076-pc19: { ansible_host: 10.0.76.19 }
-                    r076-pc20: { ansible_host: 10.0.76.20 }
-                raum061:
-                  hosts:
-                    r061-pc01: { ansible_host: 10.0.76.101 }
-                    r061-pc02: { ansible_host: 10.0.76.102 }
-                    r061-pc03: { ansible_host: 10.0.76.103 }
-                    r061-pc04: { ansible_host: 10.0.76.104 }
-                    r061-pc05: { ansible_host: 10.0.76.105 }
-                    r061-pc06: { ansible_host: 10.0.76.106 }
-                    r061-pc07: { ansible_host: 10.0.76.107 }
-                    r061-pc08: { ansible_host: 10.0.76.108 }
-                    r061-pc09: { ansible_host: 10.0.76.109 }
-                    r061-pc10: { ansible_host: 10.0.76.110 }
-                    r061-pc11: { ansible_host: 10.0.76.111 }
-                    r061-pc12: { ansible_host: 10.0.76.112 }
-                    r061-pc13: { ansible_host: 10.0.76.113 }
-                    r061-pc14: { ansible_host: 10.0.76.114 }
-                    r061-pc15: { ansible_host: 10.0.76.115 }
-                    r061-pc16: { ansible_host: 10.0.76.116 }
+            raum076:
+              hosts:
+                r076-pc01: { ansible_host: 10.0.76.1 }
+                r076-pc02: { ansible_host: 10.0.76.2 }
+                r076-pc03: { ansible_host: 10.0.76.3 }
+                r076-pc04: { ansible_host: 10.0.76.4 }
+                r076-pc05: { ansible_host: 10.0.76.5 }
+                r076-pc06: { ansible_host: 10.0.76.6 }
+                r076-pc07: { ansible_host: 10.0.76.7 }
+                r076-pc08: { ansible_host: 10.0.76.8 }
+                r076-pc09: { ansible_host: 10.0.76.9 }
+                r076-pc10: { ansible_host: 10.0.76.10 }
+                r076-pc11: { ansible_host: 10.0.76.11 }
+                r076-pc12: { ansible_host: 10.0.76.12 }
+                r076-pc13: { ansible_host: 10.0.76.13 }
+                r076-pc14: { ansible_host: 10.0.76.14 }
+                r076-pc15: { ansible_host: 10.0.76.15 }
+                r076-pc16: { ansible_host: 10.0.76.16 }
+                r076-pc17: { ansible_host: 10.0.76.17 }
+                r076-pc18: { ansible_host: 10.0.76.18 }
+                r076-pc19: { ansible_host: 10.0.76.19 }
+                r076-pc20: { ansible_host: 10.0.76.20 }
+            raum061:
+              hosts:
+                r061-pc01: { ansible_host: 10.0.76.101 }
+                r061-pc02: { ansible_host: 10.0.76.102 }
+                r061-pc03: { ansible_host: 10.0.76.103 }
+                r061-pc04: { ansible_host: 10.0.76.104 }
+                r061-pc05: { ansible_host: 10.0.76.105 }
+                r061-pc06: { ansible_host: 10.0.76.106 }
+                r061-pc07: { ansible_host: 10.0.76.107 }
+                r061-pc08: { ansible_host: 10.0.76.108 }
+                r061-pc09: { ansible_host: 10.0.76.109 }
+                r061-pc10: { ansible_host: 10.0.76.110 }
+                r061-pc11: { ansible_host: 10.0.76.111 }
+                r061-pc12: { ansible_host: 10.0.76.112 }
+                r061-pc13: { ansible_host: 10.0.76.113 }
+                r061-pc14: { ansible_host: 10.0.76.114 }
+                r061-pc15: { ansible_host: 10.0.76.115 }
+                r061-pc16: { ansible_host: 10.0.76.116 }

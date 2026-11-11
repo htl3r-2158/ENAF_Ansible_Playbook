@@ -1,0 +1,442 @@
+---
+# ENAF H4 - Router-Konfigurationen in ein GNS3-Projekt zurueckspielen (Restore)
+#
+# Gegenstueck zu gns3_config_backup.yml (H3). Ablauf pro Schueler-PC (ueber WinRM):
+#   1. Zugang zum lokalen GNS3-Server aus gns3_server.ini lesen
+#   2. geoeffnete Projekte und laufende Router ueber die GNS3-API holen
+#   3. passende Sicherung vom Ansible-Controller (Semaphore) laden:
+#        <enaf_backup_root>/<pc>/<projekt>/<version>/<router>.cfg     (version = latest oder Zeitstempel)
+#   4. pro Router ueber die Konsole einspielen (PowerShell im Speicher - am PC wird nichts abgelegt):
+#        privilegierter Modus -> configure terminal -> Config zeilenweise -> end -> write memory
+#      Dabei werden Kopfzeilen, Kommentare und Banner uebersprungen und bei aktiven Interfaces
+#      "no shutdown" ergaenzt (in show running-config steht das nicht, ein frischer Router haette sie sonst aus).
+#   5. Kontrolle: show running-config erneut auslesen und mit der Sicherung vergleichen
+#
+# Modus: MERGE - die gesicherte Config wird ueber die bestehende gelegt. Auf einem zurueckgesetzten
+# Router (write erase + reload) ergibt das genau den gesicherten Stand. Zusaetzliche Befehle, die
+# nach dem Backup eingegeben wurden, bleiben stehen und werden in der Kontrolle als "zusaetzlich" gemeldet.
+#
+# Variablen (z.B. als Survey-Variablen im Semaphore-Template):
+#   gns3_project_name      nur dieses Projekt (leer = alle geoeffneten Projekte)
+#   enaf_restore_version   latest (Default) oder ein Zeitstempel-Ordner wie 2026-11-11_11-22-41
+#   enaf_restore_nodes     nur diese Router, kommagetrennt, z.B. "R1,R3" (leer = alle laufenden)
+#   enaf_write_memory      Config am Router dauerhaft speichern (Default: true)
+#   enaf_enable_password   falls die Router ein Login-/enable-Passwort haben
+#
+# Voraussetzung: GNS3 ist am PC geoeffnet, das Projekt ist offen, die Router sind gestartet und
+# es gibt ein Backup (gns3_config_backup.yml) fuer dieses Projekt.
+
+- name: "ENAF H4 - Router-Konfigurationen in GNS3 wiederherstellen"
+  hosts: "{{ enaf_hosts | default('gns3_hosts:windows') }}"
+  gather_facts: false
+
+  vars:
+    gns3_ini_glob: 'C:\Users\*\AppData\Roaming\GNS3\2.2\gns3_server.ini'
+    gns3_project_name: ""
+    enaf_restore_version: latest
+    enaf_restore_nodes: ""
+    enaf_write_memory: true
+    enaf_enable_password: ""
+    enaf_fail_on_error: true
+    enaf_console_timeout: 90                       # Sekunden pro Router bis zum Prompt
+    enaf_node_types: [qemu, dynamips, iou]
+    enaf_backup_root: /tmp/semaphore/enaf_backups  # wie im Backup-Playbook
+    enaf_backup_source: "{{ inventory_hostname }}" # Unterordner des PCs im Backup
+
+  tasks:
+    # ------------------------------------------------------------------------------------------
+    # 1. GNS3-Server finden (wie im Backup)
+    # ------------------------------------------------------------------------------------------
+    - name: Zugangsdaten des lokalen GNS3-Servers aus gns3_server.ini lesen
+      ansible.windows.win_shell: |
+        $ini = Get-ChildItem -Path '{{ gns3_ini_glob }}' -ErrorAction SilentlyContinue |
+               Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $ini) { throw "Keine gns3_server.ini gefunden ({{ gns3_ini_glob }})" }
+        $cfg = [ordered]@{ host = '127.0.0.1'; port = 3080; auth = $false; user = ''; password = '' }
+        $section = ''
+        foreach ($line in Get-Content -LiteralPath $ini.FullName) {
+          if ($line -match '^\s*\[(.+)\]\s*$') { $section = $Matches[1]; continue }
+          if ($section -ne 'Server') { continue }
+          if ($line -match '^\s*([^=#;]+?)\s*=\s*(.*?)\s*$') {
+            $key = $Matches[1]; $val = $Matches[2]
+            switch ($key) {
+              'host'     { $cfg.host = $val }
+              'port'     { $cfg.port = [int]$val }
+              'auth'     { $cfg.auth = ($val -eq 'True') }
+              'user'     { $cfg.user = $val }
+              'password' { $cfg.password = $val }
+            }
+          }
+        }
+        if ($cfg.host -in @('0.0.0.0', '::', 'localhost', '')) { $cfg.host = '127.0.0.1' }
+        $cfg | ConvertTo-Json -Compress
+      register: gns3_ini_raw
+      changed_when: false
+      no_log: true
+
+    - name: GNS3-Zugang und Restore-Optionen merken
+      ansible.builtin.set_fact:
+        gns3_api: "{{ gns3_ini_raw.stdout | from_json }}"
+        gns3_url: "http://{{ (gns3_ini_raw.stdout | from_json).host }}:{{ (gns3_ini_raw.stdout | from_json).port }}/v2"
+        enaf_version: "{{ (enaf_restore_version | default('') | string | trim) or 'latest' }}"
+        enaf_only_nodes: "{{ (enaf_restore_nodes | default('') | string).split(',') | map('trim') | reject('equalto', '') | list }}"
+        enaf_write_mem: "{{ (enaf_write_memory | default('') | string | trim | lower) not in ['false', 'no', 'nein', 'n', '0', 'off'] }}"
+      no_log: true
+
+    # ------------------------------------------------------------------------------------------
+    # 2. Projekte und Router ermitteln (wie im Backup)
+    # ------------------------------------------------------------------------------------------
+    - name: Projekte vom GNS3-Server abfragen
+      ansible.windows.win_uri:
+        url: "{{ gns3_url }}/projects"
+        url_username: "{{ gns3_api.user if gns3_api.auth else omit }}"
+        url_password: "{{ gns3_api.password if gns3_api.auth else omit }}"
+        force_basic_auth: "{{ gns3_api.auth }}"
+        return_content: true
+      register: gns3_projects
+
+    - name: Geoeffnete Projekte bestimmen
+      ansible.builtin.set_fact:
+        gns3_sel_projects: "{{ gns3_projects.json | selectattr('status', 'equalto', 'opened') | list }}"
+
+    - name: Auf das gewuenschte Projekt einschraenken
+      ansible.builtin.set_fact:
+        gns3_sel_projects: "{{ gns3_sel_projects | selectattr('name', 'equalto', gns3_project_name) | list }}"
+      when: gns3_project_name | default('') | length > 0
+
+    - name: Es muss ein passendes, geoeffnetes Projekt geben
+      ansible.builtin.assert:
+        that: gns3_sel_projects | length > 0
+        fail_msg: >-
+          Auf {{ inventory_hostname }} ist {{ ('kein Projekt "' ~ gns3_project_name ~ '"') if gns3_project_name else 'kein Projekt' }}
+          in GNS3 geoeffnet. Offen: {{ gns3_projects.json | selectattr('status', 'equalto', 'opened') | map(attribute='name') | list }}
+        quiet: true
+
+    - name: Nodes der Projekte abfragen
+      ansible.windows.win_uri:
+        url: "{{ gns3_url }}/projects/{{ item.project_id }}/nodes"
+        url_username: "{{ gns3_api.user if gns3_api.auth else omit }}"
+        url_password: "{{ gns3_api.password if gns3_api.auth else omit }}"
+        force_basic_auth: "{{ gns3_api.auth }}"
+        return_content: true
+      loop: "{{ gns3_sel_projects }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: gns3_nodes
+
+    - name: Router mit Telnet-Konsole sammeln
+      ansible.builtin.set_fact:
+        enaf_all_nodes: >-
+          {{ enaf_all_nodes | default([]) + [{
+               'project': item.0.item.name,
+               'project_dir': item.0.item.name | regex_replace('[^A-Za-z0-9._-]', '_'),
+               'node': item.1.name,
+               'node_file': item.1.name | regex_replace('[^A-Za-z0-9._-]', '_'),
+               'status': item.1.status,
+               'host': item.1.console_host if (item.1.console_host | default('') | string) not in ['0.0.0.0', '::', '', 'None'] else '127.0.0.1',
+               'port': item.1.console
+             }] }}
+      loop: "{{ gns3_nodes.results | subelements('json') }}"
+      loop_control:
+        label: "{{ item.0.item.name }} / {{ item.1.name }}"
+      when:
+        - item.1.node_type in enaf_node_types
+        - item.1.console_type == 'telnet'
+        - item.1.console is not none
+        - (enaf_only_nodes | length == 0) or (item.1.name in enaf_only_nodes)
+
+    - name: Laufende und gestoppte Router trennen
+      ansible.builtin.set_fact:
+        enaf_running: "{{ enaf_all_nodes | default([]) | selectattr('status', 'equalto', 'started') | list }}"
+        enaf_stopped: "{{ enaf_all_nodes | default([]) | rejectattr('status', 'equalto', 'started') | list }}"
+
+    - name: Hinweis auf gestoppte Router (werden nicht wiederhergestellt)
+      ansible.builtin.debug:
+        msg: "Uebersprungen (nicht gestartet): {{ enaf_stopped | map(attribute='node') | list }}"
+      when: enaf_stopped | length > 0
+
+    - name: Es muss mindestens ein laufender Router ausgewaehlt sein
+      ansible.builtin.assert:
+        that: enaf_running | length > 0
+        fail_msg: >-
+          Kein laufender Router gefunden{{ (' mit Namen ' ~ enaf_only_nodes) if enaf_only_nodes else '' }}.
+          Router in GNS3 starten bzw. Namen pruefen.
+        quiet: true
+
+    # ------------------------------------------------------------------------------------------
+    # 3. Sicherungen vom Controller laden
+    # ------------------------------------------------------------------------------------------
+    - name: Sicherungen der Router laden
+      ansible.builtin.set_fact:
+        enaf_targets: >-
+          {{ enaf_targets | default([]) + [ item | combine({
+               'file': enaf_backup_root ~ '/' ~ enaf_backup_source ~ '/' ~ item.project_dir ~ '/' ~ enaf_version ~ '/' ~ item.node_file ~ '.cfg',
+               'config': lookup('ansible.builtin.file',
+                                enaf_backup_root ~ '/' ~ enaf_backup_source ~ '/' ~ item.project_dir ~ '/' ~ enaf_version ~ '/' ~ item.node_file ~ '.cfg',
+                                errors='ignore') | default('', true)
+             }) ] }}
+      loop: "{{ enaf_running }}"
+      loop_control:
+        label: "{{ item.project }} / {{ item.node }}"
+
+    - name: Router mit und ohne Sicherung trennen
+      ansible.builtin.set_fact:
+        enaf_restore: "{{ enaf_targets | selectattr('config', 'search', 'Current configuration') | list }}"
+        enaf_nobackup: "{{ enaf_targets | rejectattr('config', 'search', 'Current configuration') | list }}"
+
+    - name: Vorhandene Sicherungen auflisten (falls etwas fehlt)
+      ansible.builtin.find:
+        paths: "{{ enaf_backup_root }}/{{ enaf_backup_source }}/{{ item }}"
+        file_type: directory
+      delegate_to: localhost
+      loop: "{{ enaf_nobackup | map(attribute='project_dir') | unique | list }}"
+      register: enaf_versions
+      when: enaf_nobackup | length > 0
+
+    - name: Hinweis auf Router ohne Sicherung (werden nicht wiederhergestellt)
+      ansible.builtin.debug:
+        msg:
+          - "Keine Sicherung in Version '{{ enaf_version }}' fuer: {{ enaf_nobackup | map(attribute='node') | list }}"
+          - "Gesucht z.B. unter: {{ (enaf_nobackup | first).file }}"
+          - "Vorhandene Versionen: {{ enaf_versions.results | map(attribute='files') | flatten | map(attribute='path') | map('basename') | sort | list }}"
+      when: enaf_nobackup | length > 0
+
+    - name: Es muss etwas zum Wiederherstellen geben
+      ansible.builtin.assert:
+        that: enaf_restore | length > 0
+        fail_msg: "Fuer keinen der laufenden Router gibt es eine Sicherung - zuerst gns3_config_backup.yml ausfuehren."
+        quiet: true
+
+    # ------------------------------------------------------------------------------------------
+    # 4. Configs ueber die Konsole einspielen und kontrollieren (PowerShell im Speicher)
+    # ------------------------------------------------------------------------------------------
+    - name: Konfiguration ueber die Konsole einspielen
+      ansible.windows.win_powershell:
+        script: |
+          param(
+            [string]$Server,
+            [int]$Port,
+            [string]$Config,
+            [string]$EnablePassword = '',
+            [int]$TimeoutSec = 90,
+            [string]$WriteMemory = 'true'
+          )
+          $Ansible.Changed = $false
+          $result = @{ ok = $false; hostname = ''; sent = 0; errors = @(); verify_ok = $false
+                       missing = @(); extra = @(); saved = $false; error = ''; transcript = '' }
+          $enc = [System.Text.Encoding]::ASCII
+          $client = $null
+          $script:stream = $null
+          $script:log = New-Object System.Text.StringBuilder
+
+          function Send-Line([string]$Text) {
+            $bytes = $enc.GetBytes($Text + "`r")
+            $script:stream.Write($bytes, 0, $bytes.Length)
+            $script:stream.Flush()
+          }
+
+          # Liest, bis $Pattern auf den empfangenen Text passt oder $Seconds abgelaufen sind (Telnet-IAC wird gefiltert)
+          function Read-Until([string]$Pattern, [int]$Seconds) {
+            $sb = New-Object System.Text.StringBuilder
+            $buf = New-Object byte[] 8192
+            $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+            while ([DateTime]::UtcNow -lt $deadline) {
+              if ($script:stream.DataAvailable) {
+                $n = $script:stream.Read($buf, 0, $buf.Length)
+                $i = 0
+                while ($i -lt $n) {
+                  $b = $buf[$i]
+                  if ($b -eq 255) {
+                    if ($i + 1 -ge $n) { break }
+                    $cmd = $buf[$i + 1]
+                    if ($cmd -ge 251 -and $cmd -le 254) { $i += 3; continue }
+                    if ($cmd -eq 250) {
+                      $j = $i + 2
+                      while ($j -lt ($n - 1) -and -not ($buf[$j] -eq 255 -and $buf[$j + 1] -eq 240)) { $j++ }
+                      $i = $j + 2
+                      continue
+                    }
+                    $i += 2
+                    continue
+                  }
+                  if ($b -ne 0) { [void]$sb.Append([char]$b) }
+                  $i++
+                }
+                if ($sb.ToString() -match $Pattern) { break }
+              } else {
+                Start-Sleep -Milliseconds 50
+              }
+            }
+            $text = $sb.ToString()
+            [void]$script:log.Append($text)
+            return $text
+          }
+
+          function Get-Tail {
+            $all = $script:log.ToString()
+            return $all.Substring([Math]::Max(0, $all.Length - 300))
+          }
+
+          # Gesicherte Config -> Liste von Konfigurationsbefehlen:
+          # Kopfzeilen, Kommentare (!), Banner und Zertifikatsbloecke weglassen,
+          # bei Interfaces ohne "shutdown" ein "no shutdown" ergaenzen.
+          function Convert-ToCommands([string]$Text) {
+            $cmds = New-Object System.Collections.Generic.List[string]
+            $inBanner = $false; $skipBlock = $false; $inIf = $false; $ifShut = $false
+            foreach ($l in (($Text -replace "`r", '') -split "`n")) {
+              if ($inBanner) { if ($l -match '\^C\s*$') { $inBanner = $false }; continue }
+              $top = ($l -notmatch '^\s')
+              if ($skipBlock) { if ($top -and $l.Trim() -ne '') { $skipBlock = $false } else { continue } }
+              if ($l -match '^banner\s+\S+\s+\^C') {
+                if ($inIf -and -not $ifShut) { $cmds.Add(' no shutdown') }; $inIf = $false
+                if ($l -notmatch '\^C.*\^C') { $inBanner = $true }
+                continue
+              }
+              if ($l.Trim() -eq '' -or $l -match '^\s*!') { continue }
+              if ($l -match '^(Building configuration|Current configuration|version |end\s*$|boot-start-marker|boot-end-marker)') { continue }
+              if ($top) {
+                if ($inIf -and -not $ifShut) { $cmds.Add(' no shutdown') }
+                $inIf = $false
+                if ($l -match '^crypto pki certificate chain') { $skipBlock = $true; continue }
+                if ($l -match '^interface\s') { $inIf = $true; $ifShut = $false }
+              } elseif ($inIf -and $l -match '^\s+shutdown\s*$') {
+                $ifShut = $true
+              }
+              $cmds.Add($l)
+            }
+            if ($inIf -and -not $ifShut) { $cmds.Add(' no shutdown') }
+            return ,$cmds
+          }
+
+          try {
+            $commands = Convert-ToCommands $Config
+            if ($commands.Count -eq 0) { throw 'Die Sicherung enthaelt keine Konfigurationsbefehle' }
+
+            $client = New-Object System.Net.Sockets.TcpClient
+            $ar = $client.BeginConnect($Server, $Port, $null, $null)
+            if (-not $ar.AsyncWaitHandle.WaitOne(5000)) { throw "Konsole ${Server}:$Port nicht erreichbar (Timeout)" }
+            $client.EndConnect($ar)
+            $script:stream = $client.GetStream()
+
+            # 1) In den privilegierten Modus kommen (Router kann frisch zurueckgesetzt sein)
+            $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
+            $priv = $false
+            Send-Line ''
+            while (-not $priv -and [DateTime]::UtcNow -lt $deadline) {
+              [void](Read-Until '(\[yes/no\]:|Password:|[>#]|RETURN to get started!?)\s*$' 10)
+              $tail = Get-Tail
+              if     ($tail -match '\[yes/no\]:\s*$')             { Send-Line 'no' }
+              elseif ($tail -match 'RETURN to get started!?\s*$') { Send-Line '' }
+              elseif ($tail -match 'Password:\s*$') {
+                if (-not $EnablePassword) { throw 'Router verlangt ein Passwort - enaf_enable_password setzen' }
+                Send-Line $EnablePassword
+              }
+              elseif ($tail -match '\(config[^)]*\)#\s*$')        { Send-Line 'end' }
+              elseif ($tail -match '#\s*$')                        { $priv = $true }
+              elseif ($tail -match '>\s*$')                        { Send-Line 'enable' }
+              else                                                 { Send-Line '' }
+            }
+            if (-not $priv) { throw "Kein Prompt innerhalb von $TimeoutSec s - Router bootet noch oder haengt" }
+            Send-Line 'terminal length 0'
+            [void](Read-Until '#\s*$' 15)
+
+            # 2) Config zeilenweise einspielen - nach jeder Zeile auf den Prompt warten
+            Send-Line 'configure terminal'
+            [void](Read-Until '\)#\s*$' 15)
+            $errs = New-Object System.Collections.Generic.List[string]
+            foreach ($c in $commands) {
+              Send-Line $c
+              $out = Read-Until '\)#\s*$' 15
+              $result.sent++
+              $bad = ($out -split "`n") | Where-Object { $_ -match '^\s*%\s*(Invalid|Incomplete|Ambiguous|Unknown|Bad|Cannot|Error)' -or $_ -match 'overlaps with' }
+              if ($bad) { $errs.Add(('{0}  ->  {1}' -f $c.Trim(), (($bad | ForEach-Object { $_.Trim() }) -join ' | '))) }
+            }
+            Send-Line 'end'
+            [void](Read-Until '[^)]#\s*$' 15)
+            $result.errors = @($errs)
+
+            # 3) dauerhaft speichern
+            if ($WriteMemory -eq 'true') {
+              Send-Line 'write memory'
+              $wr = Read-Until '\[OK\][\s\S]*#\s*$' 60
+              $result.saved = ($wr -match '\[OK\]')
+            }
+
+            # 4) Kontrolle: show running-config mit der Sicherung vergleichen
+            Send-Line 'show running-config'
+            $raw = Read-Until '\nend\s*[\r\n]+[^\r\n]*#\s*$' 60
+            $m = [regex]::Match(($raw -replace "`r", ''), '(?s)(Current configuration.*?\nend)(?=\n|$)')
+            if (-not $m.Success) { throw 'Kontrolle fehlgeschlagen: show running-config unvollstaendig' }
+            $now = Convert-ToCommands $m.Groups[1].Value
+            $diff = Compare-Object -ReferenceObject @($commands) -DifferenceObject @($now)
+            $result.missing = @($diff | Where-Object SideIndicator -eq '<=' | ForEach-Object { $_.InputObject.Trim() } | Select-Object -First 25)
+            $result.extra   = @($diff | Where-Object SideIndicator -eq '=>' | ForEach-Object { $_.InputObject.Trim() } | Select-Object -First 25)
+            $result.verify_ok = ($result.missing.Count -eq 0)
+            $h = [regex]::Match($m.Groups[1].Value, '(?m)^hostname\s+(\S+)')
+            if ($h.Success) { $result.hostname = $h.Groups[1].Value }
+            $result.ok = $result.verify_ok
+            if (-not $result.ok) { $result.error = 'Nach dem Einspielen fehlen Zeilen der Sicherung (siehe missing)' }
+            Send-Line 'terminal no length'
+          } catch {
+            $result.error = $_.Exception.Message
+          } finally {
+            if ($client) { $client.Close() }
+            $all = $script:log.ToString()
+            $result.transcript = $all.Substring([Math]::Max(0, $all.Length - 800))
+          }
+          if ($result.sent -gt 0) { $Ansible.Changed = $true }
+          $Ansible.Result = $result
+        parameters:
+          Server: "{{ item.host }}"
+          Port: "{{ item.port | int }}"
+          Config: "{{ item.config }}"
+          EnablePassword: "{{ enaf_enable_password }}"
+          TimeoutSec: "{{ enaf_console_timeout | int }}"
+          WriteMemory: "{{ 'true' if (enaf_write_mem | bool) else 'false' }}"
+      loop: "{{ enaf_restore }}"
+      loop_control:
+        label: "{{ item.project }} / {{ item.node }} <- {{ enaf_version }} ({{ item.host }}:{{ item.port }})"
+      register: enaf_result
+      no_log: "{{ enaf_enable_password | length > 0 }}"
+
+    # ------------------------------------------------------------------------------------------
+    # 5. Ergebnis
+    # ------------------------------------------------------------------------------------------
+    - name: Ergebnis pro Router
+      ansible.builtin.debug:
+        msg:
+          - "{{ 'OK' if item.result.ok else 'FEHLER' }}: {{ item.item.node }} (Hostname am Router: {{ item.result.hostname | default('?') }})"
+          - "{{ item.result.sent }} Befehle eingespielt, gespeichert (write memory): {{ item.result.saved }}"
+          - "Kontrolle gegen Sicherung: {{ 'stimmt ueberein' if item.result.verify_ok else 'ABWEICHUNG' }}"
+          - "Fehlermeldungen des Routers: {{ item.result.errors if item.result.errors else 'keine' }}"
+          - "Fehlende Zeilen: {{ item.result.missing if item.result.missing else 'keine' }}"
+          - "Zusaetzlich am Router (Merge, nicht in der Sicherung): {{ item.result.extra if item.result.extra else 'keine' }}"
+      loop: "{{ enaf_result.results | selectattr('result', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.item.node }}"
+
+    - name: Fehlerdetails (letzte Konsolenausgabe)
+      ansible.builtin.debug:
+        msg:
+          - "Fehler: {{ item.result.error }}"
+          - "Letzte Konsolenausgabe:"
+          - "{{ item.result.transcript.split('\n') }}"
+      loop: "{{ enaf_result.results | selectattr('result', 'defined') | rejectattr('result.ok') | list }}"
+      loop_control:
+        label: "{{ item.item.node }}"
+
+    - name: Zusammenfassung
+      ansible.builtin.debug:
+        msg: >-
+          {{ enaf_result.results | selectattr('result', 'defined') | selectattr('result.ok') | list | length }} von
+          {{ enaf_restore | length }} Routern aus Version '{{ enaf_version }}' wiederhergestellt
+          {{ ('| ohne Sicherung: ' ~ (enaf_nobackup | map(attribute='node') | list)) if enaf_nobackup else '' }}
+
+    - name: Alle ausgewaehlten Router muessen wiederhergestellt sein
+      ansible.builtin.assert:
+        that: enaf_result.results | selectattr('result', 'defined') | rejectattr('result.ok') | list | length == 0
+        fail_msg: >-
+          Nicht (vollstaendig) wiederhergestellt: {{ enaf_result.results | selectattr('result', 'defined')
+          | rejectattr('result.ok') | map(attribute='item.node') | list }} (Details siehe oben)
+        quiet: true
+      when: enaf_fail_on_error | bool

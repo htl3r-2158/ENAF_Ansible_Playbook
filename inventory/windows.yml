@@ -1,7 +1,0 @@
----
-all:
-  children:
-    windows:
-      hosts:
-        win-client:
-          ansible_host: 192.168.10.123

@@ -1,5 +1,0 @@
----
-# Semaphore installiert diese Collections vor jedem Lauf automatisch.
-collections:
-  - name: ansible.windows
-  - name: community.windows

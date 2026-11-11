@@ -1,0 +1,55 @@
+---
+# ENAF H1 - Pruef-Playbook: erreicht Semaphore den Client und ist er bereit fuer h1_deploy_gns3vm_v4.yml / h1_deploy_gns3vm_v6.yml?
+# Aendert NICHTS am Client. Zuerst dieses Template laufen lassen, dann v4 bzw. v6.
+- name: "ENAF H1 - Client pruefen"
+  hosts: gns3_hosts
+  gather_facts: false
+  tasks:
+    - name: Verbindung ueber WinRM (5986)
+      ansible.windows.win_ping:
+
+    - name: Bereitschaft des Clients pruefen
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Vmrun, [string]$Gns3, [string]$Ova, [string]$DesktopUser, [int]$VmRamMb)
+          $Ansible.Changed = $false
+          $r = New-Object 'System.Collections.Generic.List[string]'
+          function Add-R([string]$s, [string]$t) { $r.Add(('{0,-8} {1}' -f $s, $t)) }
+          $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+          if ($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Add-R 'OK' "angemeldet als $env:USERNAME mit Admin-Rechten" }
+          else { Add-R 'FEHLER' "$env:USERNAME hat keine Admin-Rechte (LocalAccountTokenFilterPolicy/Gruppe pruefen)" }
+          if (Test-Path -LiteralPath $Vmrun) { Add-R 'OK' "VMware Workstation: $Vmrun" } else { Add-R 'FEHLER' "vmrun.exe fehlt: $Vmrun" }
+          if (Test-Path -LiteralPath $Gns3) { Add-R 'OK' "GNS3: $Gns3" } else { Add-R 'FEHLER' "gns3.exe fehlt: $Gns3" }
+          if (Test-Path -LiteralPath $Ova) { Add-R 'OK' "OVA vorhanden" } else { Add-R 'HINWEIS' "OVA fehlt: $Ova (nur noetig, solange die GNS3 VM noch nicht importiert ist)" }
+          $logged = @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User }) -contains $DesktopUser
+          if ($logged) { Add-R 'OK' "$DesktopUser ist angemeldet" } else { Add-R 'FEHLER' "$DesktopUser ist nicht angemeldet (GNS3 oeffnet sich in seiner Sitzung)" }
+          $cs = Get-CimInstance Win32_ComputerSystem
+          $ramMb = [int]($cs.TotalPhysicalMemory / 1MB)
+          if ($ramMb -ge ($VmRamMb + 3072)) { Add-R 'OK' "RAM $ramMb MB" } else { Add-R 'WARNUNG' "RAM $ramMb MB - fuer GNS3 VM ($VmRamMb MB) + Windows knapp, empfohlen >= $($VmRamMb + 4096) MB" }
+          $cpus = [int]$cs.NumberOfLogicalProcessors
+          if ($cpus -ge 4) { Add-R 'OK' "$cpus logische CPUs" } else { Add-R 'WARNUNG' "$cpus logische CPUs - empfohlen 4 (ESXi: VM > Edit > CPU)" }
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+          $vbs = $dg -and $dg.VirtualizationBasedSecurityStatus -eq 2
+          if ($vbs) {
+            Add-R 'WARNUNG' "Hyper-V/VBS aktiv - VMware Workstation laeuft dann ueber Hyper-V, die GNS3 VM bekommt kein KVM (ESXi: VM Options > VBS aus; Windows: Speicher-Integritaet aus)"
+          } elseif ($cpu.VirtualizationFirmwareEnabled) { Add-R 'OK' 'Hardware-Virtualisierung (VT-x) in der VM sichtbar' }
+          else { Add-R 'WARNUNG' 'Windows meldet keine Hardware-Virtualisierung - ESXi: VM > Edit > CPU > "Expose hardware assisted virtualization to the guest OS" pruefen' }
+          $Ansible.Result = @{ report = @($r); errors = @($r | Where-Object { $_ -like 'FEHLER*' }).Count }
+        parameters:
+          Vmrun: '{{ gns3vm_vmware_dir }}\vmrun.exe'
+          Gns3: 'C:\Program Files\GNS3\gns3.exe'
+          Ova: "{{ gns3vm_ova }}"
+          DesktopUser: "{{ gns3vm_desktop_user }}"
+          VmRamMb: "{{ gns3vm_ram_mb | int }}"
+      register: enaf_check
+
+    - name: Ergebnis
+      ansible.builtin.debug:
+        msg: "{{ enaf_check.result.report }}"
+
+    - name: Client muss ohne FEHLER sein
+      ansible.builtin.assert:
+        that: enaf_check.result.errors | int == 0
+        fail_msg: "{{ enaf_check.result.errors }} FEHLER (siehe oben) - beheben, dann erneut pruefen."
+        quiet: true

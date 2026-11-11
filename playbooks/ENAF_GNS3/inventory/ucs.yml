@@ -1,9 +1,0 @@
----
-# ENAF H1 - Inventory fuer den Test auf dem UCS-Blade (ESXi 10.40.1.33)
-# ansible_host = IP, die das Skript bootstrap/Enable-AnsibleWinRM.ps1 am Ende anzeigt.
-all:
-  children:
-    gns3_hosts:
-      hosts:
-        ucs-client0:                       # Windows 11 Client_ENAF_Client0 (DESKTOP-EURSJTJ)
-          ansible_host: 192.168.10.123

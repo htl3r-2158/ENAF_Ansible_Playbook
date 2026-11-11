@@ -1,0 +1,100 @@
+---
+# Ablauf (H2):
+#   Topologie-Datei waehlen -> laden -> Bauplan erstellen und pruefen (auf dem Ansible-Server)
+#   -> am Client: lokalen GNS3-Server ansprechen -> GNS3 VM verbunden? Templates da?
+#   -> Projekt anlegen -> Geraete -> Verbindungen -> Texte/Formen -> Kontrolle (Ist == Soll)
+- name: Aktion pruefen
+  ansible.builtin.assert:
+    that: gns3topo_action in ['build', 'check', 'remove']
+    fail_msg: "gns3topo_action muss build, check oder remove sein (ist '{{ gns3topo_action }}')."
+    quiet: true
+  tags: [plan]
+
+- name: Verfuegbare Topologien suchen (auf dem Ansible-Server)
+  ansible.builtin.find:
+    paths: "{{ gns3topo_dir }}"
+    patterns: "*.yml"
+    recurse: true
+  delegate_to: localhost
+  run_once: true
+  register: gns3topo_found
+  tags: [plan]
+
+- name: Liste der Topologien
+  ansible.builtin.set_fact:
+    gns3topo_available: >-
+      {{ gns3topo_found.files | map(attribute='path')
+         | map('regex_replace', '^' ~ (gns3topo_dir | regex_escape) ~ '/', '')
+         | map('regex_replace', '\.yml$', '') | sort }}
+  tags: [plan]
+
+- name: Topologie muss gewaehlt und vorhanden sein
+  ansible.builtin.assert:
+    that:
+      - topologie is match('^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$')
+      - "'..' not in topologie"
+      - topologie in gns3topo_available
+    fail_msg: >-
+      Variable 'topologie' ist leer oder unbekannt ('{{ topologie }}').
+      Verfuegbar: {{ gns3topo_available | join(', ') }}
+    quiet: true
+  tags: [plan]
+
+- name: Topologie-Datei laden
+  ansible.builtin.set_fact:
+    gns3topo_src: "{{ lookup('ansible.builtin.file', gns3topo_dir ~ '/' ~ topologie ~ '.yml') | from_yaml }}"
+  tags: [plan]
+
+- name: Bauplan erstellen und pruefen
+  ansible.builtin.set_fact:
+    gns3topo_plan_data: >-
+      {{ (gns3topo_src | combine({'name': gns3topo_project_name}) if gns3topo_project_name | length > 0 else gns3topo_src)
+         | gns3topo_plan(gns3topo_templates, design=(gns3topo_design | bool)) }}
+  tags: [plan]
+
+- name: Bauplan
+  ansible.builtin.debug:
+    msg: "{{ [gns3topo_plan_data.summary] + (gns3topo_plan_data.warnings | map('regex_replace', '^', 'WARNUNG: ') | list) }}"
+  tags: [plan]
+
+- name: Topologie-Datei muss fehlerfrei sein
+  ansible.builtin.assert:
+    that: gns3topo_plan_data.errors | length == 0
+    fail_msg: "{{ ['Fehler in ' ~ topologie ~ '.yml:'] + gns3topo_plan_data.errors }}"
+    quiet: true
+  tags: [plan]
+
+- name: "GNS3-Projekt am Client: {{ gns3topo_action }}"
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Invoke-Gns3Topology.ps1') }}"
+    parameters:
+      PlanJson: "{{ gns3topo_plan_data | to_json }}"
+      Action: "{{ gns3topo_action }}"
+      DesktopUser: "{{ gns3topo_desktop_user }}"
+      ConfVersion: "{{ gns3topo_conf_version }}"
+      ControllerUrl: "{{ gns3topo_controller_url }}"
+      ControllerUser: "{{ gns3topo_controller_user }}"
+      ControllerPassword: "{{ gns3topo_controller_password }}"
+      IfExists: "{{ gns3topo_if_exists }}"
+      StartNodes: "{{ gns3topo_start_nodes | bool }}"
+      CleanupOnError: "{{ gns3topo_cleanup_on_error | bool }}"
+      TimeoutSec: "{{ gns3topo_timeout | int }}"
+  register: gns3topo_run
+  failed_when: false                 # Ergebnis wird unten ausgegeben und ausgewertet
+  no_log: "{{ gns3topo_controller_password | length > 0 }}"
+
+- name: Ergebnis
+  ansible.builtin.debug:
+    msg: >-
+      {{ (gns3topo_run.result.log | default([]))
+         + (gns3topo_run.result.warnings | default([]) | map('regex_replace', '^', 'WARNUNG: ') | list)
+         + (gns3topo_run.result.errors | default([]) | map('regex_replace', '^', 'FEHLER: ') | list)
+         + ([] if gns3topo_run.result is defined else ['FEHLER: ' ~ (gns3topo_run.msg | default('Skript lief nicht'))]) }}
+
+- name: Ohne Fehler abgeschlossen
+  ansible.builtin.assert:
+    that:
+      - gns3topo_run.result is defined
+      - gns3topo_run.result.errors | default(['?']) | length == 0
+    fail_msg: "{{ topologie }} auf {{ inventory_hostname }}: siehe FEHLER oben."
+    quiet: true

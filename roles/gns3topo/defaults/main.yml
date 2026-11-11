@@ -29,8 +29,8 @@ gns3topo_controller_password: "{{ vault_gns3_controller_password | default('') }
 
 # type in der Topologie-Datei -> Name des GNS3-Templates (Edit > Preferences, exakt wie dort)
 gns3topo_templates:
-  iosv: "Cisco IOSv 15.9(3)M6"
-  iosvl2: "Cisco IOSvL2 15.2(20200924:215240)"
+  iosv: "Cisco IOSv 15.9(3)M4"
+  iosvl2: "Cisco IOSvL2 15.2(6.0.81)E"
   vpcs: "VPCS"
   ethernet_switch: "Ethernet switch"
   ethernet_hub: "Ethernet hub"

@@ -2,8 +2,8 @@
 # ENAF H2 - type in den Topologie-Dateien -> Template-Name in GNS3 (exakt wie unter Edit > Preferences).
 # Stimmt ein Name nicht, listet "H2 Check" alle Templates auf, die es am Client gibt.
 gns3topo_templates:
-  iosv: "Cisco IOSv 15.9(3)M6"
-  iosvl2: "Cisco IOSvL2 15.2(20200924:215240)"
+  iosv: "Cisco IOSv 15.9(3)M4"
+  iosvl2: "Cisco IOSvL2 15.2(6.0.81)E"
   vpcs: "VPCS"
   ethernet_switch: "Ethernet switch"
   ethernet_hub: "Ethernet hub"

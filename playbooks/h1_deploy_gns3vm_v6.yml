@@ -7,4 +7,4 @@
   hosts: gns3_hosts
   gather_facts: false
   roles:
-    - gns3vm
+    - gns3vm_v6

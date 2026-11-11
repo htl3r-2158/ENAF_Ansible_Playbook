@@ -4,7 +4,7 @@
 #   Raum 076: X = 1..20    -> GNS3 VM 10.0.76.61..80
 #   Raum 061: X = 101..116 -> GNS3 VM 10.0.76.161..176
 # Nur PCs eintragen, die es wirklich gibt. Der Lehrer-PC (Ansible-Controller) gehoert NICHT hierher.
-# Aufruf: ansible-playbook -i inventory/labor.yml deploy_gns3vm.yml --ask-vault-pass [-l raum076]
+# Aufruf: ansible-playbook -i inventory/labor.yml playbooks/h1_deploy_gns3vm_v6.yml --ask-vault-pass [-l raum076]
 all:
   children:
     gns3_hosts:

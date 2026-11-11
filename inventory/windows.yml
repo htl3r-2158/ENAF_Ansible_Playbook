@@ -1,7 +1,16 @@
 ---
+# Gemeinsames Inventory fuer den Windows-Client im UCS (Semaphore-Inventory "windows",
+# Variable Group "windows") - fuer H1, H2, H3 und H4.
+#   windows    : Laurins Gruppe (Backup, Discover, Restore, Windows Test).
+#                Verbindung aus group_vars/windows (WinRM HTTP 5985, windows_user/windows_password).
+#   gns3_hosts : H1/H2-Playbooks laufen auf dieser Gruppe und holen sich daraus ihre Einstellungen
+#                (group_vars/gns3_hosts: OVA-Pfad, Desktop-User, GNS3-Template-Namen).
+#                windows ist Untergruppe von gns3_hosts -> die Verbindung aus group_vars/windows gilt.
 all:
   children:
-    windows:
-      hosts:
-        win-client:
-          ansible_host: 192.168.10.123
+    gns3_hosts:
+      children:
+        windows:
+          hosts:
+            win-client:
+              ansible_host: 192.168.10.123

@@ -14,8 +14,9 @@ Alle Pfade relativ zum Repo-Root (gilt mit der Root-`ansible.cfg`).
 | `inventory/group_vars/labor/` | Einstellungen nur für den Labormodus |
 | `collections/requirements.yml` | wird von Semaphore vor jedem Lauf installiert |
 
-H1/H2 verwenden die Gruppe `gns3_hosts` (WinRM HTTPS 5986). Die H3/H4-Playbooks verwenden weiterhin
-`inventory/windows.yml` mit der Gruppe `windows` (WinRM HTTP 5985, Variable Group `windows` in Semaphore).
+H1/H2 laufen auf der Gruppe `gns3_hosts`. Am UCS-Client geht das auch mit `inventory/windows.yml` (Semaphore-Inventory
+"windows", Variable Group "windows"): dort ist `windows` Untergruppe von `gns3_hosts`, verbunden wird mit WinRM HTTP 5985.
+`inventory/ucs.yml` (HTTPS 5986, "ENAF Secrets") bleibt als Alternative erhalten.
 
 Beispiel ohne Semaphore (`secrets.yml` = mit ansible-vault verschluesselte Datei mit `vault_ansible_password`, nicht committen):
 

@@ -51,8 +51,8 @@ sonst `ansible_become_password` im Vault ergänzen.
 
 ## ENAF-Ziele (Windows-Clients mit GNS3)
 
-Inventories: H1/H2 verwenden `inventory/ucs.yml` (Test-Client) bzw. `inventory/labor.yml` (Raum 076/061) mit Variable Group `ENAF Secrets`. H3/H4 (Backup, Discover, Restore, Windows Test) verwenden `inventory/windows.yml` (Host `win-client`, WinRM HTTP 5985) mit Variable Group `windows`.
-WinRM-Verbindung H1/H2: `inventory/group_vars/gns3_hosts/connection.yml` (HTTPS 5986, `vault_ansible_password`); H3/H4: `inventory/group_vars/windows/main.yml` (HTTP 5985, `windows_user`/`windows_password`).
+Inventory: `inventory/windows.yml` (Semaphore "windows", Variable Group "windows") gilt für H1–H4 am UCS-Client (Host `win-client`). Alternativ für H1/H2: `inventory/ucs.yml` ("UCS Client", HTTPS 5986, "ENAF Secrets"); Labor: `inventory/labor.yml`.
+WinRM-Verbindung mit `windows.yml`: `inventory/group_vars/windows/main.yml` (HTTP 5985, `windows_user`/`windows_password`); mit `ucs.yml`/`labor.yml`: `inventory/group_vars/gns3_hosts/connection.yml` (HTTPS 5986, `vault_ansible_password`).
 Einmal pro Client vorher: `bootstrap/Enable-AnsibleWinRM.ps1` als Administrator ausführen.
 
 | Ziel | Playbook | Zweck |

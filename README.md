@@ -13,9 +13,9 @@ und betreibt Ansible Semaphore als Docker-Stack. Alles aus GitHub.
     git clone https://github.com/htl3r-2158/ENAF_Ansible_Playbook && cd ENAF_Ansible_Playbook
     ansible-galaxy collection install -r collections/requirements.yml
 
-    cp inventory/group_vars/all/vault.yml.example inventory/group_vars/all/vault.yml
-    nano inventory/group_vars/all/vault.yml                      # Werte setzen
-    ansible-vault encrypt inventory/group_vars/all/vault.yml     # Passwort merken!
+    cp inventory/group_vars/servers/vault.yml.example inventory/group_vars/servers/vault.yml
+    nano inventory/group_vars/servers/vault.yml                      # Werte setzen
+    ansible-vault encrypt inventory/group_vars/servers/vault.yml     # Passwort merken!
 
     ansible-playbook playbooks/site.yml --ask-vault-pass
     # falls sudo ein Passwort will: zusätzlich -K
@@ -71,7 +71,7 @@ Details: `docs/H1_GNS3VM.md`, `docs/H2_Topologien.md`. Neue Topologie aus einem 
 
 ## Struktur
 
-    inventory/group_vars/all/stacks.yml   Liste aller Stacks unter /opt (Ordner, Rechte, deploy-Flag)
+    inventory/group_vars/servers/stacks.yml   Liste aller Stacks unter /opt (Ordner, Rechte, deploy-Flag)
     roles/docker                Docker-CE + Compose-Plugin aus dem offiziellen Repo
     roles/stacks                Ordner anlegen, Compose kopieren, .env schreiben, Stack starten
     stacks/semaphore/           Compose-Datei von Semaphore

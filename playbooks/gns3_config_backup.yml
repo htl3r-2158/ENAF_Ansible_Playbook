@@ -9,11 +9,15 @@
 #   4. Configs auf dem Ansible-Controller (Semaphore) speichern:
 #        <enaf_backup_root>/<pc>/<projekt>/<zeitstempel>/<router>.cfg
 #        <enaf_backup_root>/<pc>/<projekt>/latest/<router>.cfg     (immer der neueste Stand, fuer H4-Restore)
+#   5. optional zusaetzlich auf dem Windows-PC (zur Kontrolle durch Schueler/Lehrer):
+#        C:\ENAF\Backups\<projekt>\<zeitstempel>\<router>.cfg  und  ...\latest\<router>.cfg
 #
 # Variablen (z.B. als Survey-Variable im Semaphore-Template setzen):
 #   gns3_project_name     nur dieses Projekt sichern (leer = alle geoeffneten Projekte)
 #   enaf_enable_password  falls die Router ein Login-/enable-Passwort haben
 #   enaf_show_config      gesicherte Config zusaetzlich im Log anzeigen (Default: true)
+#   enaf_save_on_client   Kopie auch auf dem Windows-PC ablegen (leer/true = ja, false/nein = nichts am PC)
+#   enaf_client_backup_dir  Ablageort am PC (Default: C:\ENAF\Backups)
 #
 # Voraussetzung: GNS3 ist auf dem PC geoeffnet, das Projekt ist offen und die Router sind gestartet.
 
@@ -31,6 +35,9 @@
     enaf_node_types: [qemu, dynamips, iou]         # Cisco-Geraete (IOSv, IOSvL2, c7200, IOU)
     # liegt im Semaphore-Container unter /tmp/semaphore -> auf dem Server: /opt/semaphore/container-data/tmp/
     enaf_backup_root: /tmp/semaphore/enaf_backups
+    # Kopie am Windows-PC (zum Nachschauen); false = am PC wird nichts abgelegt
+    enaf_save_on_client: true
+    enaf_client_backup_dir: 'C:\ENAF\Backups'
 
   tasks:
     # ------------------------------------------------------------------------------------------
@@ -69,6 +76,11 @@
         gns3_url: "http://{{ (gns3_ini_raw.stdout | from_json).host }}:{{ (gns3_ini_raw.stdout | from_json).port }}/v2"
         enaf_ts: "{{ now(fmt='%Y-%m-%d_%H-%M-%S') }}"
       no_log: true
+
+    # Survey-Feld "Kopie am PC": leer = ja; nur false/no/nein/0 schaltet die Ablage am PC ab
+    - name: Ablage am PC festlegen
+      ansible.builtin.set_fact:
+        enaf_save_pc: "{{ (enaf_save_on_client | default('') | string | trim | lower) not in ['false', 'no', 'nein', 'n', '0', 'off'] }}"
 
     # ------------------------------------------------------------------------------------------
     # 2. Projekte und Router ermitteln
@@ -293,7 +305,26 @@
         label: "{{ item.0.item.node }} -> {{ item.1 }}"
 
     # ------------------------------------------------------------------------------------------
-    # 5. Ergebnis
+    # 5. Optional: Kopie auf dem Windows-PC (zur Kontrolle direkt am PC)
+    # ------------------------------------------------------------------------------------------
+    - name: Ablageordner auf dem PC anlegen
+      ansible.windows.win_file:
+        path: '{{ enaf_client_backup_dir }}\{{ item.0 }}\{{ item.1 }}'
+        state: directory
+      loop: "{{ enaf_running | map(attribute='project_dir') | unique | product([enaf_ts, 'latest']) | list }}"
+      when: enaf_save_pc | bool
+
+    - name: Konfigurationen auf dem PC speichern
+      ansible.windows.win_copy:
+        content: "{{ item.0.result.config }}\n"
+        dest: '{{ enaf_client_backup_dir }}\{{ item.0.item.project_dir }}\{{ item.1 }}\{{ item.0.item.node_file }}.cfg'
+      loop: "{{ enaf_backup.results | selectattr('result.ok', 'defined') | selectattr('result.ok') | product([enaf_ts, 'latest']) | list }}"
+      loop_control:
+        label: "{{ item.0.item.node }} -> {{ item.1 }}"
+      when: enaf_save_pc | bool
+
+    # ------------------------------------------------------------------------------------------
+    # 6. Ergebnis
     # ------------------------------------------------------------------------------------------
     - name: Gesicherte Konfigurationen anzeigen
       ansible.builtin.debug:
@@ -320,6 +351,11 @@
           {{ enaf_running | length }} Routern gesichert nach
           {{ enaf_backup_root }}/{{ inventory_hostname }}/<projekt>/{{ enaf_ts }}/
           (Server: /opt/semaphore/container-data/tmp/enaf_backups/...)
+
+    - name: Hinweis auf die Kopie am PC
+      ansible.builtin.debug:
+        msg: 'Kopie am PC {{ inventory_hostname }}: {{ enaf_client_backup_dir }}\<projekt>\{{ enaf_ts }}\  und  {{ enaf_client_backup_dir }}\<projekt>\latest\'
+      when: enaf_save_pc | bool
 
     - name: Alle laufenden Router muessen gesichert sein
       ansible.builtin.assert:

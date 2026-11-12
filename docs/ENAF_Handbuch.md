@@ -234,8 +234,12 @@ Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü
 - **Branch-Workflow**: `git switch -c feature/<thema>` → Commit → Push. GitHub Actions („ENAF CI“) prüft:
   Unit-Tests, alle Bewertungsschemata, Syntax aller Playbooks, Integrationstests gegen den GNS3/Cisco-Simulator
   (PowerShell 7 unter Linux), kompletten H6-Lauf und „Aufgabe erfassen“ mit simulierten PCs, Ende-zu-Ende-Test des
-  Linux-Installers. In Semaphore mit dem Repository **ENAF Test-Branch** und den **TEST ·**-Templates testen.
-  Dann Pull Request → `main`.
+  Linux-Installers. In Semaphore testen: beim Repository **ENAF Test-Branch** den Branch auf den Feature-Branch
+  stellen und TEST-Kopien anlegen (Setup im Testmodus: `enaf_semaphore_name_prefix='TEST · '`,
+  `enaf_semaphore_single_view=TEST`, `enaf_semaphore_repository='ENAF Test-Branch'`); die **TEST · E2E**-Templates
+  bleiben dafür im Reiter „TEST“.
+  Dann Pull Request → `main`. Nach dem Merge laufen die Produktiv-Templates (Reiter Unterricht/Auswertung/Aufgaben)
+  automatisch mit dem neuen Stand von `main`.
 - **Releases**: Tag `vX.Y.Z` auf `main` (SemVer, `CHANGELOG.md`) → Release-Workflow baut `.deb` + Windows-ZIP.
 - **Tests lokal**: `python -m unittest discover -s tests/unit`, `python -m unittest discover -s tests/integration`
   (braucht PowerShell). Simulator allein: `python tests/sim/gns3_sim.py --scenario broken --password cisco`.

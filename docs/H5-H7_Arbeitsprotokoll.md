@@ -309,3 +309,16 @@ Sammler mit Projektdatei und `show`-Befehlen für alle IOS-Geräte, VPCS-DHCP-Er
 - Aufgabe aus Musterlösung: Topologie + Schema (114 Prüfpunkte), **Selbsttest 100 %**, Ablage am PC (#63).
 - Laufzeiten: Auswertung eines PCs mit 14 Geräten 50–53 s (davon ~25 s Collection-Installation in Semaphore).
 - Unit-Tests 34 → 44. Testmatrix Teil E: `docs/Testmatrix.md`.
+
+## 9. Merge und Produktivsetzung (12.11.2026, 10:52 UTC)
+- Team-Review ok → PR #1 per Merge-Commit nach `main` (`0a38257`); der Feature-Branch bleibt als Nachweis bestehen.
+- **Team-Semaphore produktiv gesetzt**, ohne Löschungen: Die sechs TEST-Templates der ENAF-Funktionen wurden
+  umbenannt (ohne „TEST · “) und auf das Repository „ENAF Ansible Playbook“ (`main`) umgestellt. Löschen und neu
+  anlegen hätte in Semaphore die Task-Historie mitgelöscht – die Tasks #44–#72 sind aber der Nachweis des
+  Ende-zu-Ende-Tests. Reiter nur für Templates angelegt, die es gibt (Unterricht, Auswertung, Aufgaben); leere
+  Reiter würden nur verwirren. Die Templates der Teamkollegen sind unverändert (Zuordnung zu Reitern bleibt Opt-in).
+- **Bewusst behalten:** Repository „ENAF Test-Branch“, Reiter „TEST“ (ans Ende verschoben) und die
+  TEST · E2E-Templates – das ist die Testumgebung für den nächsten Feature-Branch (Branch im Repository umstellen).
+- **Nicht angelegt:** „ENAF Semaphore einrichten“ – braucht ein API-Token in der Variable Group „ENAF Semaphore API“,
+  das ein Admin erzeugen muss.
+- Smoke-Test mit dem Produktiv-Template „Aufgaben prüfen“ auf `main`: 3 Schemata, 0 Fehler (Task #73).

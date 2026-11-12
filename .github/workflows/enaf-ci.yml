@@ -1,0 +1,56 @@
+# ENAF - automatische Pruefung jedes Branches und Pull Requests (Ziel H7: Qualitaet vor dem Merge nach main)
+name: ENAF CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ansible installieren (gleiche Hauptversion wie im Semaphore-Container)
+        run: |
+          python -m pip install --upgrade pip
+          pip install 'ansible-core>=2.20,<2.21' pywinrm pyyaml
+          ansible-galaxy collection install -r collections/requirements.yml
+
+      - name: Unit-Tests (Auswertung H6/O4, Semaphore als Code H5)
+        run: python -m unittest discover -s tests/unit -v
+
+      - name: Syntax-Check aller Playbooks
+        run: |
+          for p in playbooks/*.yml; do
+            echo "== $p"
+            ansible-playbook -i inventory/windows.yml --syntax-check "$p"
+          done
+
+      - name: Integrationstest PowerShell-Sammler gegen GNS3/Cisco-Simulator (pwsh)
+        run: python -m unittest discover -s tests/integration -v
+
+      - name: Kompletter Ansible-Lauf H6 mit simulierten PCs
+        env:
+          ENAF_STATE_DIR: ${{ runner.temp }}/enaf_state
+          ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+        run: |
+          python tests/sim/make_state.py "$ENAF_STATE_DIR"
+          ansible-playbook -i tests/sim/inventory.yml playbooks/h6_auswertung.yml \
+            -e topologie=klasse1/plf_vorbereitung_novatech | tee "$RUNNER_TEMP/h6.log"
+          grep -q "pc-loesung .*95/95 .*Sehr gut" "$RUNNER_TEMP/h6.log"
+          grep -q "pc-fehler .*Gut (2)" "$RUNNER_TEMP/h6.log"

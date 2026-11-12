@@ -1,0 +1,116 @@
+# ENAF Ziel-H5/H7 - semaphore/enaf_projekt.yml per API anwenden (idempotent, Vorschau als Standard)
+- name: API-Token muss gesetzt sein
+  ansible.builtin.assert:
+    that: enaf_semaphore_token | length > 0
+    fail_msg: >-
+      semaphore_api_token fehlt. In Semaphore: Benutzer > API Tokens > neues Token, dann als Secret
+      "semaphore_api_token" in die Variable Group "ENAF Semaphore API" eintragen (nie ins Repo!).
+    quiet: true
+
+- name: Soll-Zustand laden
+  ansible.builtin.set_fact:
+    enaf_sem_cfg: "{{ lookup('ansible.builtin.file', enaf_semaphore_config) | from_yaml }}"
+
+- name: Projekt suchen
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api/projects"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  register: enaf_sem_projects
+  no_log: false
+
+- name: Projekt-ID bestimmen
+  ansible.builtin.set_fact:
+    enaf_sem_pid: "{{ (enaf_sem_projects.json | selectattr('name', 'equalto', enaf_sem_cfg.projekt) | first).id }}"
+
+- name: Topologien und Bewertungsschemata fuer die Auswahllisten finden
+  ansible.builtin.find:
+    paths: "{{ enaf_semaphore_repo_root }}/{{ item }}"
+    patterns: "*.yml"
+    recurse: true
+  loop: [topologies, evaluation]
+  register: enaf_sem_files
+
+- name: Auswahllisten bauen
+  ansible.builtin.set_fact:
+    enaf_sem_enums:
+      topologien: "{{ enaf_sem_files.results[0].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/topologies') }}"
+      auswertungen: "{{ enaf_sem_files.results[1].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/evaluation') }}"
+
+- name: Ist-Zustand lesen
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api/project/{{ enaf_sem_pid }}/{{ item }}"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  loop: [views, templates, inventory, environment, repositories]
+  register: enaf_sem_cur
+
+- name: Ist-Zustand zusammenfassen
+  ansible.builtin.set_fact:
+    enaf_sem_current:
+      views: "{{ enaf_sem_cur.results[0].json }}"
+      templates: "{{ enaf_sem_cur.results[1].json }}"
+      inventories: "{{ enaf_sem_cur.results[2].json }}"
+      environments: "{{ enaf_sem_cur.results[3].json }}"
+      repositories: "{{ enaf_sem_cur.results[4].json }}"
+    enaf_sem_options:
+      project_id: "{{ enaf_sem_pid | int }}"
+      assign_existing: "{{ enaf_semaphore_assign_existing | bool }}"
+      name_prefix: "{{ enaf_semaphore_name_prefix }}"
+      view_prefix: "{{ enaf_semaphore_view_prefix }}"
+      single_view: "{{ enaf_semaphore_single_view }}"
+      repository: "{{ enaf_semaphore_repository }}"
+
+- name: Fehlende Reiter anlegen
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api{{ item.path }}"
+    method: "{{ item.method }}"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    body_format: json
+    body: "{{ item.body }}"
+    status_code: "{{ item.status }}"
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  loop: "{{ enaf_sem_cfg | enaf_sem_view_actions(enaf_sem_current, enaf_sem_options) }}"
+  loop_control: {label: "{{ item.text }}"}
+  when: enaf_semaphore_apply | bool
+
+- name: Reiter neu lesen
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api/project/{{ enaf_sem_pid }}/views"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  register: enaf_sem_views2
+
+- name: Plan erstellen
+  ansible.builtin.set_fact:
+    enaf_sem_plan_result: >-
+      {{ enaf_sem_cfg | enaf_sem_plan(enaf_sem_current | combine({'views': enaf_sem_views2.json}), enaf_sem_enums,
+           enaf_sem_options | combine({'views_pending': not (enaf_semaphore_apply | bool)})) }}
+
+- name: Plan
+  ansible.builtin.debug:
+    msg: >-
+      {{ ['Modus: ' ~ ('ANWENDEN' if enaf_semaphore_apply | bool else 'VORSCHAU (nichts wird geaendert)')]
+         + (enaf_sem_cfg | enaf_sem_view_actions(enaf_sem_current, enaf_sem_options) | map(attribute='text') | list)
+         + enaf_sem_plan_result.summary
+         + (enaf_sem_plan_result.errors | map('regex_replace', '^', 'FEHLER: ') | list) }}
+
+- name: Konfiguration muss fehlerfrei sein
+  ansible.builtin.assert:
+    that: enaf_sem_plan_result.errors | length == 0
+    fail_msg: "{{ enaf_sem_plan_result.errors }}"
+    quiet: true
+
+- name: Templates anlegen / aktualisieren
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api{{ item.path }}"
+    method: "{{ item.method }}"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    body_format: json
+    body: "{{ item.body }}"
+    status_code: "{{ item.status }}"
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  loop: "{{ enaf_sem_plan_result.actions }}"
+  loop_control: {label: "{{ item.text }}"}
+  when: enaf_semaphore_apply | bool
+  changed_when: true

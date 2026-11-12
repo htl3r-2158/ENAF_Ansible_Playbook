@@ -1,0 +1,15 @@
+# ENAF Ziel-H5/H7 - Semaphore-Projekt als Code (Rolle enaf_semaphore)
+enaf_semaphore_url: http://127.0.0.1:3000            # im Semaphore-Container: die eigene API
+enaf_semaphore_token: "{{ semaphore_api_token | default('') }}"   # Secret in Variable Group "ENAF Semaphore API"
+enaf_semaphore_config: "{{ (playbook_dir ~ '/../semaphore/enaf_projekt.yml') | ansible.builtin.realpath }}"
+enaf_semaphore_repo_root: "{{ (playbook_dir ~ '/..') | ansible.builtin.realpath }}"
+
+enaf_semaphore_apply: false          # false = nur Vorschau (Plan), true = anwenden
+enaf_semaphore_assign_existing: false  # bestehende Team-Templates den Reitern zuordnen (nur nach Absprache)
+
+# Testbetrieb (Feature-Branch): Kopien aller Templates mit Praefix auf ein anderes Repository
+enaf_semaphore_name_prefix: ""       # z. B. "TEST · "
+enaf_semaphore_view_prefix: ""       # z. B. "TEST "
+enaf_semaphore_single_view: ""       # alle Templates in EINEN Reiter, z. B. "TEST" (statt view_prefix)
+enaf_semaphore_repository: ""        # z. B. "ENAF Test-Branch"
+enaf_semaphore_validate_certs: true

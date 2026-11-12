@@ -1,0 +1,109 @@
+# ENAF Ziel-H5/H7 - Semaphore-Projekt als Code
+# Wird von playbooks/enaf_semaphore_setup.yml ueber die Semaphore-API angewendet (idempotent).
+# Aendern -> committen -> Template "ENAF Semaphore einrichten" starten (erst mit Vorschau, dann anwenden).
+#
+# Survey-Auswahllisten:  werte: "@topologien"   -> alle Dateien unter topologies/   (H2)
+#                        werte: "@auswertungen" -> alle Dateien unter evaluation/   (H6)
+# Neue Topologie/Bewertung committen + Setup laufen lassen = erscheint im Dropdown (kein Klicken in Semaphore).
+
+projekt: ENAF
+
+# Reiter (Views) in Semaphore, in dieser Reihenfolge
+ansichten:
+  - Unterricht
+  - Auswertung
+  - Konfigurationen
+  - Einrichtung
+  - Server
+
+# Gilt fuer alle Templates unten, sofern dort nicht anders angegeben (Namen wie in Semaphore)
+standard:
+  repository: ENAF Ansible Playbook
+  inventory: windows
+  environment: windows
+
+templates:
+  # ------------------------------------------------------------------ Unterricht (Workflows)
+  - name: Unterricht starten
+    ansicht: Unterricht
+    playbook: playbooks/enaf_unterricht_starten.yml
+    beschreibung: >-
+      Workflow H1/H2: PCs pruefen, Lerntopologie aufbauen und Geraete starten.
+    survey:
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
+      - name: gns3topo_if_exists
+        titel: Projekt existiert schon
+        typ: enum
+        werte: [{name: "unverändert lassen", value: skip}, {name: "neu aufbauen (Schülerarbeit wird gelöscht!)", value: replace}]
+        standard: skip
+
+  - name: Abgabe & Auswertung
+    ansicht: Unterricht
+    playbook: playbooks/enaf_abgabe_auswertung.yml
+    beschreibung: >-
+      Workflow H3/H6: Configs sichern (optional) und Topologien bewerten. Ergebnis und Feedback stehen im Log.
+    survey:
+      - {name: topologie, titel: Aufgabe, typ: enum, werte: "@auswertungen", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
+      - {name: katalognummer, titel: "Katalognummer x (leer = automatisch erkennen)", beschreibung: "nur wenn die Aufgabe einen Parameter x hat"}
+      - name: enaf_abgabe_sichern
+        titel: Configs vorher sichern (H3)?
+        typ: enum
+        werte: [{name: Ja, value: "true"}, {name: Nein, value: "false"}]
+        standard: "true"
+
+  # ------------------------------------------------------------------ Auswertung (H6/O4)
+  - name: H6 Auswertung
+    ansicht: Auswertung
+    playbook: playbooks/h6_auswertung.yml
+    beschreibung: >-
+      Topologien auslesen (nur lesend), bewerten (Punkte + Note) und Feedback je Fehler im Log anzeigen.
+    survey:
+      - {name: topologie, titel: Aufgabe, typ: enum, werte: "@auswertungen", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
+      - {name: katalognummer, titel: "Katalognummer x (leer = automatisch erkennen)"}
+      - name: enaf_eval_feedback_pc
+        titel: Feedback-Seite am Schüler-PC ablegen?
+        typ: enum
+        werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
+        standard: "false"
+
+  - name: H6 Selbstkontrolle (ohne Punkte)
+    ansicht: Auswertung
+    playbook: playbooks/h6_auswertung.yml
+    argumente: ["--extra-vars", "enaf_eval_show_points=false enaf_eval_feedback_pc=true"]
+    beschreibung: >-
+      Wie H6 Auswertung, aber ohne Punkte/Note - fuer Uebungsstunden. Legt die Feedback-Seite am Schueler-PC ab.
+    survey:
+      - {name: topologie, titel: Aufgabe, typ: enum, werte: "@auswertungen", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)"}
+
+  # ------------------------------------------------------------------ Server
+  - name: ENAF Semaphore einrichten
+    ansicht: Server
+    playbook: playbooks/enaf_semaphore_setup.yml
+    inventory: server
+    environment: ENAF Semaphore API
+    beschreibung: >-
+      Wendet semaphore/enaf_projekt.yml an (Reiter, Templates, Auswahllisten). Vorschau zuerst!
+    survey:
+      - name: enaf_semaphore_apply
+        titel: Ausführen
+        typ: enum
+        werte: [{name: "Nur Vorschau (ändert nichts)", value: "false"}, {name: Anwenden, value: "true"}]
+        standard: "false"
+
+# Bestehende Templates der Teammitglieder: nur dem Reiter zuordnen (alle anderen Felder bleiben unveraendert).
+# Wird nur mit enaf_semaphore_assign_existing=true angewendet (Absprache im Team).
+bestehende_templates:
+  Backup: Konfigurationen
+  Config-Recovery: Konfigurationen
+  GNS3 Discover: Konfigurationen
+  H1 Check: Einrichtung
+  H1 v4: Einrichtung
+  H1 v6: Einrichtung
+  Windows Test: Einrichtung
+  H2 Check Novatec: Einrichtung
+  H2 NovaTech aufbauen: Einrichtung
+  Update: Server

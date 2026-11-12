@@ -1,0 +1,20 @@
+---
+# ENAF Ziel-H5/H6 - Workflow "Abgabe & Auswertung"
+#
+#   1. (optional) Configs aller Router sichern (H3, Playbook von Mattias, unveraendert importiert)
+#   2. Auswerten, bewerten, Feedback + Klassenuebersicht (H6)
+#
+# Semaphore-Template "Abgabe & Auswertung": Survey topologie, enaf_pcs, enaf_abgabe_sichern, katalognummer
+# Hinweis Datenschutz: Die H3-Sicherung legt Configs am Server ab (Design H3). Die Auswertung selbst
+# speichert nichts am Server. Mit enaf_abgabe_sichern=false wird nur ausgewertet.
+- name: "ENAF Workflow 1/2 - Abgabe sichern (H3)"
+  ansible.builtin.import_playbook: gns3_config_backup.yml
+  vars:
+    enaf_hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts:windows' }}"
+    enaf_fail_on_error: false          # fehlende Sicherung eines Routers stoppt die Auswertung nicht
+    enaf_show_config: false            # Configs nicht ins Log (Passwort-Hashes)
+    enaf_save_on_client: false
+  when: enaf_abgabe_sichern | default(true) | bool
+
+- name: "ENAF Workflow 2/2 - Auswertung (H6)"
+  ansible.builtin.import_playbook: h6_auswertung.yml

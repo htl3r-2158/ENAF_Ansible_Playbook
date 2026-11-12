@@ -109,3 +109,70 @@ Interface ist `shutdown`“ oder „IP stimmt nicht, gehört aber zum richtigen 
   **nicht** auf dem Server (Vorgabe). Auf dem Controller wird nichts unter `/tmp/semaphore` abgelegt.
 - Identifikation nur über PC-Name aus dem Inventory, keine Schülernamen. Passwörter/Hashes aus der
   Running-Config werden **vor jeder Ausgabe maskiert**; die Konsolen-Abfrage läuft mit `no_log`.
+
+---
+
+## 3. Umsetzung H6/O4 – Auswertung (12.11.2026)
+
+### 3.1 Topologien der Kollegen (Topologien.zip)
+Ausgewertet (nur gelesen, nicht ins Repo übernommen – das ist H2/H8-Arbeit):
+
+| Topologie | Klasse | Was die Auswertung können muss |
+|---|---|---|
+| PLF_Vorbereitung_NovaTech | 1 | Parameter x (Katalognummer), Grundkonfig, IPs, statische Routen, VPCS, Pings |
+| Statisches_Default_Routing_Berlin_Paris | 1 | IPs nach Regeln „erste/letzte gültige“, Routen mit Rückweg |
+| Uebungsblatt_01_VLAN_RoaS_EtherChannel | 3 | VLANs (bei VTP **nicht** in der Running-Config → `show vlan brief`), Trunks, Subinterfaces, DHCP-Clients (Adresse aus Netz statt fix), STP-Root, Bonus VTP/LACP |
+| Wiederholung_Linz_Graz_Salzburg | 3 | zusätzlich RIPv2, Summenrouten mit Exit-Interface, DHCP-Relay, vorgegebene Passwörter |
+| Foederationsnetz_StarTrek | 3 | zusätzlich ACLs, DHCP-Relay, Multilayer-Switch; Passwörter vorgegeben (für den Konsolenzugang nötig!) |
+
+**Folgerung:** Neben festen Check-Typen braucht es einen generischen Typ `ausgabe` (Regex auf die Ausgabe
+eines `show`-Befehls), `vpcs` mit `netz`/`ab` für DHCP, `route` mit `interface` für Exit-Interface-Routen,
+Bonus-Kategorien (zählen nicht zum Maximum) und `zugang.passwoerter` im Schema.
+
+### 3.2 Gebaut
+| Datei | Zweck |
+|---|---|
+| `playbooks/h6_auswertung.yml` | Einstieg (Semaphore-Template), Play 1 je PC, Play 2 Klassenübersicht |
+| `roles/enaf_eval/files/Get-EnafDeviceState.ps1` | Sammler am PC: GNS3-API + Konsolen **parallel** (RunspacePool), IOS + VPCS, `show`-Befehle (Whitelist `^show …`), Pings |
+| `roles/enaf_eval/filter_plugins/enaf_eval.py` | Parser (IOS-Config, `show ip int brief`, VPCS), Checks, Punkte, Note, Text/HTML |
+| `roles/enaf_eval/tasks/{main,pc,overview}.yml` | Ablauf, block/rescue je PC, Übersicht |
+| `evaluation/klasse1/plf_vorbereitung_novatech.yml` | 95 Punkte, 7 Kategorien = 7 Aufgaben der Angabe |
+| `evaluation/klasse1/statisches_default_routing_berlin_paris.yml` | 36 Punkte |
+| `evaluation/klasse3/uebungsblatt_01_vlan_roas_etherchannel.yml` | inkl. Bonus A/B |
+| `tests/unit/*`, `tests/sim/gns3_sim.py` | Unit-Tests, GNS3-/Cisco-Simulator |
+
+Check-Typen: `hostname`, `config` (muss / eines_von / darf_nicht), `abschnitt`, `interface`, `route`,
+`keine_route`, `default_gateway`, `vpcs`, `ping`, `ausgabe`; dazu `typische_fehler` (erklärt, was
+stattdessen konfiguriert wurde, z. B. „enable password statt enable secret“).
+
+### 3.3 Tests
+1. **Unit-Tests** (12): Musterlösung x=5 und x=17 → 100 %; fehlerhafte Lösung → jede eingebaute Fehlerart
+   wird mit der richtigen Diagnose erkannt; Passwörter/Hashes erscheinen weder im Log-Text noch im HTML.
+2. **Simulator** (Python: GNS3-API + Telnet-Konsolen mit Setup-Dialog, Konsolen-/enable-Passwort,
+   Telnet-IAC-Sequenzen): PowerShell-Sammler liest 13 Geräte in 3,5 s (zweiter Lauf 1,1 s).
+   Ergebnis aus Simulator-Daten **identisch** mit dem direkten Ergebnis (77,5/95).
+   Log des Simulators: es kamen nur `enable/disable/exit/terminal length/show …/ping` an – nie ein
+   Konfigurationsbefehl; die Konsole wird zurückgesetzt (`disable` bzw. Logout).
+3. **ansible-playbook in WSL** mit Test-Inventory (Ist-Stand aus JSON): kompletter Lauf inkl. Übersicht;
+   zusätzlich mit einem absichtlich unerreichbaren PC.
+4. **Semaphore** (Test-Repository → Branch `feature/h6-auswertung`, Template „TEST · H6 Auswertung“):
+   Checkout, Collections, Schema-Auswahl funktionieren. Der UCS-Client war vom Server aus **nicht
+   erreichbar** (WinRM „Host is unreachable“) → echter Gerätetest steht noch aus.
+
+### 3.4 Gefundene und behobene Probleme
+| Problem | Ursache | Lösung |
+|---|---|---|
+| Sammler: HTTP 404 auf GNS3-API | PowerShell 5.1 gibt ein JSON-Array von `Invoke-RestMethod` als **ein** Objekt in die Pipeline → `$proj.project_id` enthielt alle IDs | Antwort explizit mit `foreach` zerlegen |
+| Ping-Phase 28 s statt 3 s | Prompt-Muster nach `ping` erwartete genau einen Zeilenumbruch | Muster `(?s)Success rate is.*\n<prompt>#` |
+| „enable secret fehlt“ ohne Erklärung | Schüler hatte `enable password` | `typische_fehler` im Schema |
+| Default-Route als „überlappende Route“ gemeldet | 0.0.0.0/0 überlappt alles | /0 bei der Diagnose ausnehmen; zusätzlich „richtiger Next-Hop, falsches Netz“ erkennen |
+| Ausgeschalteter PC bricht Lauf ab, keine Übersicht | Ansible beendet das Playbook, wenn alle Hosts eines Plays ausfallen | `ignore_unreachable` + `block/rescue`, PC erscheint als FEHLER in der Übersicht |
+| Leeres `delegate_to` | wird vor `when` ausgewertet | `delegate_to: "{{ host or 'localhost' }}"` |
+| Zeilenenden | Git `core.autocrlf=true` auf Windows | Commits mit `autocrlf=input`; Vorschlag `.gitattributes` (siehe H7) |
+
+### 3.5 Semaphore-Befunde
+- Templates in v2.19.17 haben **kein** `git_branch`-Feld → Branch-Tests über ein zweites Repository
+  „ENAF Test-Branch“ (additiv, wird nach dem Merge entfernt).
+- Inventory „UCS Client“ zeigt auf `inventory/ucs.yml`, das in `main` gelöscht wurde (Commit 12d4bab) → an Team melden.
+- Semaphore gibt Debug-Listen im JSON-Format aus → Lesbarkeit; Lösung über Umgebungsvariable
+  `ANSIBLE_CALLBACK_RESULT_FORMAT=yaml` nur für die eigenen Templates (siehe H5).

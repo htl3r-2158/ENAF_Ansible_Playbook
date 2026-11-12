@@ -769,7 +769,7 @@ def _topology_category(state, topo, cfg):
             found = ('verbunden über %s' % ', '.join('%s %s <-> %s %s' % (x[0][0], x[0][2], x[1][0], x[1][2])
                                                      for x in near)) if near else 'keine Verbindung'
             out = Outcome(False, label, found, 'falscher Port' if near else 'Kabel fehlt')
-        items.append(_item({'id': 'link', 'titel': 'Verbindung',
+        items.append(_item({'id': 'link', 'titel': 'Verkabelung laut Plan', 'einheit': 'Verbindungen',
                             'warum': 'Falsch gesteckte Kabel führen dazu, dass Interface-Konfiguration und '
                                      'Verkabelung nicht zusammenpassen.'}, a[0], out, p_link))
     return {'id': 'topologie', 'titel': cfg.get('titel', '0. Topologie (Geräte und Verkabelung)'), 'items': items}
@@ -784,6 +784,7 @@ def _item(chk, device, out, points):
         'ok': bool(out.ok), 'punkte': float(points) if out.ok else 0.0, 'max': float(points),
         'erwartet': out.expected, 'gefunden': out.found, 'diagnose': out.diag,
         'warum': (chk.get('warum') or '').strip(), 'hinweis': (chk.get('hinweis') or '').strip(),
+        'einheit': chk.get('einheit', 'Geräte'),
     }
 
 
@@ -913,7 +914,7 @@ def enaf_eval_text(result, details=True, show_points=True):
             mark = 'OK  ' if not bad else ('TEIL' if len(bad) < len(its) else 'FEHL')
             line = '  [%s] %s' % (mark, title)
             if len(its) > 1:
-                line += ' (%d/%d Geräte)' % (len(its) - len(bad), len(its))
+                line += ' (%d/%d %s)' % (len(its) - len(bad), len(its), its[0].get('einheit', 'Geräte'))
             L.append(line)
             if details:
                 for i in bad:
@@ -1014,8 +1015,8 @@ def enaf_eval_html(results, title='ENAF Auswertung', show_points=True):
                 pts = sum(i['punkte'] for i in its)
                 mx = sum(i['max'] for i in its)
                 out.append('<tr><td class="%s">%s</td><td><b>%s</b>%s' % (
-                    cls, sym, _esc(title), (' <span class="muted">(%d/%d Geräte)</span>' % (
-                        len(its) - len(bad), len(its))) if len(its) > 1 else ''))
+                    cls, sym, _esc(title), (' <span class="muted">(%d/%d %s)</span>' % (
+                        len(its) - len(bad), len(its), its[0].get('einheit', 'Geräte'))) if len(its) > 1 else ''))
                 for i in bad:
                     out.append('<div class="fb"><div><b>Gerät</b>%s</div><div><b>Erwartet</b><code>%s</code></div>'
                                '<div><b>Gefunden</b><code>%s</code></div>%s</div>' % (

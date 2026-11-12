@@ -1,0 +1,13 @@
+# Test-Inventory fuer Ansible-Laeufe ohne Windows-PC (CI, lokale Tests).
+# Die PCs sind "local"; der Ist-Stand kommt aus JSON-Dateien (tests/sim/make_state.py), Ordner per ENAF_STATE_DIR.
+all:
+  children:
+    gns3_hosts:
+      hosts:
+        pc-loesung:
+          enaf_eval_test_state: "{{ lookup('ansible.builtin.env', 'ENAF_STATE_DIR') }}/solution.json"
+        pc-fehler:
+          enaf_eval_test_state: "{{ lookup('ansible.builtin.env', 'ENAF_STATE_DIR') }}/broken.json"
+      vars:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"

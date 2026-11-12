@@ -147,6 +147,32 @@ def make_handler(dev):
     return Handler
 
 
+def build_links(nodes, topology_file):
+    """Kabel wie in der H2-Topologiedatei (Portnamen -> Adapter/Port der simulierten Nodes)."""
+    if not topology_file or not os.path.exists(topology_file):
+        return []
+    import yaml
+    with open(topology_file, encoding='utf-8') as fh:
+        topo = yaml.safe_load(fh)
+    by_name = dict((n['name'], n) for n in nodes)
+    links = []
+    for lk in topo.get('links', []):
+        ends = []
+        for dev, port in (lk['a'], lk['b']):
+            node = by_name.get(dev)
+            if not node:
+                break
+            want = port.lower().replace(' ', '')
+            match = next((p for p in node['ports'] if want in (p['name'].lower(), p['short_name'].lower())), None)
+            if match is None:
+                break
+            ends.append({'node_id': node['node_id'], 'adapter_number': match['adapter_number'],
+                         'port_number': match['port_number']})
+        if len(ends) == 2:
+            links.append({'link_id': 'l%02d' % len(links), 'nodes': ends})
+    return links
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=38080)
@@ -155,6 +181,8 @@ def main():
     ap.add_argument('--password', default='')
     ap.add_argument('--x', type=int, default=5)
     ap.add_argument('--log', default='')
+    ap.add_argument('--topology', default=os.path.join(os.path.dirname(__file__), '..', '..', 'topologies', 'klasse1',
+                                                       'plf_vorbereitung_novatech.yml'))
     a = ap.parse_args()
 
     devices = []
@@ -174,12 +202,13 @@ def main():
         'status': 'stopped' if d.stopped else 'started', 'console': d.port, 'console_host': '0.0.0.0',
         'console_type': 'telnet',
         'ports': ([{'name': 'Ethernet0', 'short_name': 'e0', 'adapter_number': 0, 'port_number': 0}] if d.kind == 'vpcs'
-                  else [{'name': 'GigabitEthernet0/%d' % k, 'short_name': 'Gi0/%d' % k, 'adapter_number': k,
-                         'port_number': 0} for k in range(4)])} for i, d in enumerate(devices)]
+                  else [{'name': 'GigabitEthernet%d/%d' % (k // 4, k % 4), 'short_name': 'Gi%d/%d' % (k // 4, k % 4),
+                         'adapter_number': k, 'port_number': 0} for k in range(8)])} for i, d in enumerate(devices)]
     nodes.append({'name': 'SW-INTERNET', 'node_id': 'sw', 'node_type': 'ethernet_switch', 'status': 'started',
                   'console': None, 'console_host': '0.0.0.0', 'console_type': 'none',
                   'ports': [{'name': 'Ethernet%d' % k, 'short_name': 'e%d' % k, 'adapter_number': 0, 'port_number': k}
                             for k in range(8)]})
+    links = build_links(nodes, a.topology)
 
     class Api(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -193,7 +222,7 @@ def main():
             elif p == '/v2/projects/%s/nodes' % PROJECT_ID:
                 body = nodes
             elif p == '/v2/projects/%s/links' % PROJECT_ID:
-                body = []
+                body = links
             elif p == '/_log':          # nur Simulator: alle empfangenen Konsolenbefehle
                 body = LOG
             else:

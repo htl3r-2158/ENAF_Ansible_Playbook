@@ -176,3 +176,66 @@ stattdessen konfiguriert wurde, z. B. „enable password statt enable secret“)
 - Inventory „UCS Client“ zeigt auf `inventory/ucs.yml`, das in `main` gelöscht wurde (Commit 12d4bab) → an Team melden.
 - Semaphore gibt Debug-Listen im JSON-Format aus → Lesbarkeit; Lösung über Umgebungsvariable
   `ANSIBLE_CALLBACK_RESULT_FORMAT=yaml` nur für die eigenen Templates (siehe H5).
+
+---
+
+## 4. Umsetzung H5/H7 – Zentrale Verwaltung und Konsolidierung (12.11.2026)
+
+### 4.1 Workflows
+Semaphore-Workflows sind in der CE nicht verfügbar (Pro-Stub, siehe 1.3). Umgesetzt als Playbooks:
+- `enaf_unterricht_starten.yml`: Play 1 WinRM-Test (`ignore_unreachable`, ausgeschaltete PCs per `meta: end_host`
+  aus dem Ablauf), Play 2 H2-Rolle `check`, Play 3 H2-Rolle `build` + Geräte starten. Die Rolle von Henry wird
+  per `include_role` genutzt, nichts kopiert (Modularisierung, H7).
+- `enaf_abgabe_auswertung.yml`: `import_playbook` von H3 (optional, Datenschutz-Standard aus) und H6.
+  Getestet: Variablen von `import_playbook` haben Vorrang vor Play-Variablen des importierten Playbooks.
+
+### 4.2 Semaphore als Code
+- `semaphore/enaf_projekt.yml` (Soll) + Rolle `enaf_semaphore` (Python-Planer: Soll vs. Ist → API-Aktionen).
+- Auswahllisten werden aus `topologies/` und `evaluation/` erzeugt → neue Datei committen = neuer Eintrag im Dropdown.
+- Vorschau als Standard, `enaf_semaphore_apply=true` zum Anwenden; Test-Kopien mit Präfix, eigenem Reiter
+  „TEST“ und Repository „ENAF Test-Branch“; Team-Templates nur nach Zustimmung einem Reiter zuordnen.
+- Getestet in einer **lokalen Semaphore 2.19.17 in WSL** (Binary aus dem offiziellen Release, Prüfsumme geprüft;
+  Docker Desktop startete auf dem Entwicklungs-PC nicht – Fehler im „Model Runner“): Vorschau → Anwenden
+  (5 Reiter, 5 Templates) → zweiter Lauf „alles OK“. Das Setup-Template läuft auch **innerhalb** von Semaphore
+  (Token aus Variable Group). Erkenntnisse: Secrets erscheinen nur in der Detail-Abfrage der API; Templates
+  haben `task_params.skip_galaxy_install` (nur für die Offline-Testumgebung genutzt); mehrere Variable Groups
+  je Template (`environment_ids`) funktionieren → `ANSIBLE_CALLBACK_RESULT_FORMAT=yaml` für lesbare Logs.
+- 7 Unit-Tests für den Planer (Neuanlage, Idempotenz, Änderungen, Fehler, Test-Präfix, Reiter-Zuordnung).
+
+### 4.3 CI und Versionierung
+- `.github/workflows/enaf-ci.yml` auf jedem Push/PR: Unit-Tests (20), Syntax-Check **aller** Playbooks,
+  Integrationstest Sammler ↔ Simulator unter **pwsh/Linux** (der Sammler ist damit plattformübergreifend
+  geprüft), H6-Lauf mit simulierten PCs, PowerShell-Syntax, **Ende-zu-Ende-Test des Linux-Installers**.
+- Versionierung: Feature-Branch → PR → `main`; Releases per Tag `vX.Y.Z` (SemVer), `CHANGELOG.md`,
+  Release-Workflow baut `.deb` + Windows-ZIP + SHA256SUMS.
+- Branch-Protection ist im Free-Plan für private Repos nicht verfügbar → Regel „nur über PR mit grüner CI“
+  ist Teamabsprache.
+
+## 5. Fork-Analyse und Produkt (12.11.2026)
+
+### 5.1 Fork
+Ergebnis der Nutzwertanalyse (`docs/H7_Semaphore_Fork_Analyse.md`): **kein Code-Fork** (38 % vs. 92 % für
+Konfiguration als Code). Hauptgründe: keine Wartung nach Projektende (N4), 24 Upstream-Releases in 90 Tagen,
+mehrere Sicherheits-Advisories 2026, Open-Core (Pro-Funktionen nicht im offenen Code), Server zu klein für Builds.
+Die „maßgeschneiderte Version“ ist daher die **ENAF-Edition**: gepinntes Upstream-Image + Selbsteinrichtung +
+Installer. Für Selbstkontrolle durch Schüler wäre später ein kleines Portal über die API der richtige Weg.
+
+### 5.2 Produkt „ENAF-Server“
+| Teil | Inhalt |
+|---|---|
+| `product/stack/docker-compose.yml` | Semaphore `v2.19.17` gepinnt, SQLite, Volumes, Log-Rotation |
+| `product/stack/bootstrap.yml` | läuft **im** Container (Ansible ist dort vorhanden) → identisch für Linux und Windows; legt Projekt-Skelett an, erzeugt API-Token als Secret, startet „ENAF Semaphore einrichten“ |
+| `product/linux/` | Debian-Paket `enaf-server` (systemd, CLI `enaf`, Zufalls-Geheimnisse in `/etc/enaf/enaf.env` 0600) |
+| `product/windows/` | `Install-ENAF.ps1`/`Uninstall-ENAF.ps1` für Docker Desktop |
+
+Tests: Bootstrap gegen eine frische lokale Semaphore (Skelett + Idempotenz); `.deb` gebaut und Inhalt geprüft;
+**CI-Ende-zu-Ende**: Installation auf frischem Ubuntu 24.04 → Setup mit dem privaten Repo → 5 Reiter,
+5 Templates, Dropdowns per API geprüft → zweiter Lauf „OK“ → Backup → Neustart → Deinstallation: **grün**.
+Windows: Skripte syntaktisch geprüft (PowerShell 5.1 und 7); **nicht** Ende-zu-Ende getestet, weil Docker
+Desktop am Entwicklungs-PC nicht startet und GitHub-Windows-Runner keine Linux-Container können.
+
+## 6. Offene Punkte (Stand 12.11.2026, 03:40)
+- Echter Gerätetest von H6 am UCS-Client: Client war vom Server aus nicht erreichbar, danach auch der Server
+  selbst nicht mehr (Netzwerk/VPN) → nachholen, dann PR mergen.
+- TEST-Templates der Workflows in der Team-Semaphore anlegen (geht, sobald der Server erreichbar ist).
+- Abhängigkeiten an das Team: `docs/Abhaengigkeiten_Team.md`.

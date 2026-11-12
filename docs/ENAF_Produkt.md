@@ -12,10 +12,14 @@ Lehrer-Browser ──► ENAF-Server (Docker: semaphoreui/semaphore, gepinnt)
                       └─ Git   ─► ENAF-Repository (Playbooks, Topologien, Bewertungsschemata)
 ```
 
-## Linux (Ubuntu 22.04/24.04, Debian 12) – empfohlen
+## Linux (Ubuntu 24.04 empfohlen) – getestet
+
+Getestet: Ubuntu 24.04 (CI, frische Maschine mit Docker CE). Auf Ubuntu ohne Docker zieht `apt` die Pakete
+`docker.io` und `docker-compose-v2` aus den Ubuntu-Quellen nach. Debian 12 und Ubuntu 22.04 haben kein
+`docker-compose-v2` → vorher Docker CE aus dem offiziellen Docker-Repository installieren (`docker-compose-plugin`).
 
 ```bash
-sudo apt install ./enaf-server_0.1.0_all.deb     # installiert Docker + Compose aus den Distributionsquellen mit
+sudo apt install ./enaf-server_0.1.0_all.deb     # Abhängigkeiten (Docker, Compose) werden mitinstalliert
 sudo enaf passwort                               # Admin-Zugang anzeigen
 sudo enaf setup                                  # Projekt "ENAF" einrichten (idempotent, jederzeit wiederholbar)
 ```

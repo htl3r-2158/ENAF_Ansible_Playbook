@@ -91,6 +91,8 @@ Stand: 12.11.2026, nach dem Ende-zu-Ende-Test am UCS-Client · Branch `feature/h
 | D11 | S | Team-Semaphore: Test-Repository auf Feature-Branch, TEST-Template | Checkout + Schema ok | OK | Team-Semaphore Task #44, #45 |
 | D12 | S | Team-Semaphore: TEST-Kopien aller ENAF-Templates (Reiter TEST) über die API, Planer-Vorschau ohne Fehler | 1 Reiter, 8 neu, 1 geändert | OK | Team-Semaphore, Templates 13–20 |
 | D13 | U | Planer: Komma in ungequotetem Survey-Titel | als Fehler gemeldet | OK (echter Fehler in `enaf_projekt.yml` gefunden und behoben) | `test_comma_in_unquoted_title_is_reported`, `test_project_config_has_no_broken_survey_fields` |
+| D14 | S | Produktivsetzung nach dem Merge: TEST-Templates in Produktivnamen umbenannt, Repository → main, Reiter Unterricht/Auswertung/Aufgaben | 6 Templates, Task-Historie erhalten, Team-Templates unverändert | OK | Team-Semaphore, Merge-Commit `0a38257` |
+| D15 | S | Smoke-Test Produktiv-Template „Aufgaben prüfen“ auf main | 3 Schemata, 0 Fehler | OK (1 s) | Team-Semaphore Task #73 (`0a38257`) |
 
 ## E. Ende-zu-Ende am UCS-Client (echte Geräte)
 
@@ -152,7 +154,11 @@ stehen in `docs/Abhaengigkeiten_Team.md` (Standby/Zeitzone am Client, H4 und Ban
 | 43141759056 | c12d1cf | + Installer Ende-zu-Ende | OK |
 | 43142338361 / 43142345308 | cdecd06 | push / pull_request | OK |
 | 43145636452 / 43145640058 | d7254d5 | + Aufgaben-Generator, Schemaprüfung, Erfassen-Playbook | OK |
-| 43146413628 / 43146417136 | 5f1b879 | + Voraussetzungen, E2E-Bausteine | läuft |
+| 43146413628 / 43146417136 | 5f1b879 | + Voraussetzungen, E2E-Bausteine | OK |
+| 43192464404 / 43192475764 | 9a2bbf0 | + Fixes aus dem E2E-Test (depth, Voraussetzung gerätegenau) | OK |
+| 43193491031 / 43193497266 | 6726522 | + E2E-Testdaten im echten Geräteformat | OK |
+| 43196580233 / 43196584864 | d3ef361 | + VPCS-Kontrolle | OK |
+| 43198247499 / 43198252082 | 7202b33 | Stand des Merges (PR #1 → main, `0a38257`) | OK |
 
 ## H. Während der Tests gefundene und behobene Fehler
 

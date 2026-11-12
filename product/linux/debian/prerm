@@ -1,0 +1,14 @@
+#!/bin/sh
+# enaf-server prerm: Dienst stoppen (Daten in den Docker-Volumes bleiben erhalten)
+set -e
+case "$1" in
+  remove|deconfigure)
+    if [ -d /run/systemd/system ]; then
+      systemctl disable --now enaf-server >/dev/null 2>&1 || true
+    fi
+    if [ -f /etc/enaf/enaf.env ] && command -v docker >/dev/null 2>&1; then
+      docker compose --env-file /etc/enaf/enaf.env -f /opt/enaf/docker-compose.yml down >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
+exit 0

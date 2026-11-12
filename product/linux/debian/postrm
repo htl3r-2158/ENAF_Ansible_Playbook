@@ -1,0 +1,12 @@
+#!/bin/sh
+# enaf-server postrm: bei "purge" die Konfiguration entfernen. Die Datenbank (Docker-Volume) bleibt bewusst
+# erhalten - endgueltig loeschen nur von Hand: docker volume rm enaf_enaf-data enaf_enaf-config enaf_enaf-tmp
+set -e
+case "$1" in
+  purge)
+    rm -rf /etc/enaf
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+    echo "Konfiguration entfernt. Daten (Docker-Volumes enaf_enaf-*) bleiben erhalten."
+    ;;
+esac
+exit 0

@@ -1,0 +1,34 @@
+# ENAF-Server (ENAF-Edition von Semaphore UI) - wird vom Installer nach /opt/enaf (Linux) bzw.
+# C:\ProgramData\ENAF (Windows) kopiert. Konfiguration: enaf.env (vom Installer erzeugt, nur fuer Admins lesbar).
+#   docker compose --env-file enaf.env -f docker-compose.yml up -d
+name: enaf
+
+services:
+  semaphore:
+    # Upstream-Image unveraendert, Version gepinnt (Update: ENAF_SEMAPHORE_VERSION in enaf.env aendern)
+    image: semaphoreui/semaphore:${ENAF_SEMAPHORE_VERSION:-v2.19.17}
+    container_name: enaf-semaphore
+    restart: unless-stopped
+    ports:
+      - "${ENAF_PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Vienna}
+      SEMAPHORE_DB_DIALECT: sqlite
+      SEMAPHORE_ADMIN: ${SEMAPHORE_ADMIN:-admin}
+      SEMAPHORE_ADMIN_NAME: ${SEMAPHORE_ADMIN_NAME:-ENAF Admin}
+      SEMAPHORE_ADMIN_EMAIL: ${SEMAPHORE_ADMIN_EMAIL:-admin@enaf.local}
+      SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD:?SEMAPHORE_ADMIN_PASSWORD fehlt in enaf.env}
+      SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION:?SEMAPHORE_ACCESS_KEY_ENCRYPTION fehlt in enaf.env}
+    volumes:
+      - enaf-data:/var/lib/semaphore
+      - enaf-config:/etc/semaphore
+      - enaf-tmp:/tmp/semaphore
+      - ./bootstrap.yml:/enaf/bootstrap.yml:ro
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}   # Server-Disk schonen
+
+volumes:
+  enaf-data:
+  enaf-config:
+  enaf-tmp:

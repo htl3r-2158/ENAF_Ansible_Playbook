@@ -1,0 +1,14 @@
+Package: enaf-server
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: all
+Depends: docker.io (>= 20.10) | docker-ce | moby-engine, docker-compose-v2 | docker-compose-plugin | moby-compose, openssl, curl
+Maintainer: ENAF-Projektteam HTL Rennweg <enaf@invalid>
+Homepage: https://github.com/htl3r-2158/ENAF_Ansible_Playbook
+Description: ENAF-Server - zentrale Lernplattform fuer GNS3-Netzwerklabore
+ Enterprise Network Automation Framework (Diplomarbeit HTL Rennweg 2026/27).
+ Installiert Semaphore UI (unveraendertes Upstream-Image, Version gepinnt) als
+ Docker-Dienst und richtet das Projekt "ENAF" automatisch aus dem
+ Git-Repository ein: Reiter, Templates und Auswahllisten fuer Unterricht,
+ Auswertung (Punkte und Feedback) und Konfigurationsverwaltung.

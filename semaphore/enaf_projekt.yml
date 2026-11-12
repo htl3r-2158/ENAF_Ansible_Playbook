@@ -48,10 +48,11 @@ templates:
       - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
       - {name: katalognummer, titel: "Katalognummer x (leer = automatisch erkennen)", beschreibung: "nur wenn die Aufgabe einen Parameter x hat"}
       - name: enaf_abgabe_sichern
-        titel: Configs vorher sichern (H3)?
+        titel: Configs vorher am Server sichern (H3)?
+        beschreibung: "Nein = Datenschutz-Standard: es wird nur ausgewertet, nichts am Server gespeichert"
         typ: enum
-        werte: [{name: Ja, value: "true"}, {name: Nein, value: "false"}]
-        standard: "true"
+        werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
+        standard: "false"
 
   # ------------------------------------------------------------------ Auswertung (H6/O4)
   - name: H6 Auswertung

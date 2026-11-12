@@ -1,0 +1,45 @@
+# ENAF - Release bauen, sobald ein Versions-Tag (vX.Y.Z) auf main gesetzt wird
+#   git tag -a v0.1.0 -m "ENAF 0.1.0" && git push origin v0.1.0
+name: ENAF Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag muss zu product/VERSION passen
+        run: |
+          V=$(tr -d '[:space:]' < product/VERSION)
+          test "$GITHUB_REF_NAME" = "v$V" || { echo "Tag $GITHUB_REF_NAME passt nicht zu product/VERSION ($V)"; exit 1; }
+
+      - name: Linux-Paket bauen
+        run: bash product/linux/build-deb.sh
+
+      - name: Windows-Paket bauen (ZIP mit Installer)
+        run: |
+          V=$(tr -d '[:space:]' < product/VERSION)
+          W=$RUNNER_TEMP/ENAF-Server-Windows-$V
+          mkdir -p "$W/stack"
+          cp product/windows/*.ps1 "$W/"
+          cp product/stack/docker-compose.yml product/stack/bootstrap.yml "$W/stack/"
+          cp docs/ENAF_Produkt.md "$W/README.md"
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/ENAF-Server-Windows-$V.zip" "ENAF-Server-Windows-$V")
+
+      - name: Pruefsummen
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(tr -d '[:space:]' < product/VERSION)
+          awk -v v="## [$V]" 'index($0, v)==1 {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/* --title "ENAF $V" --notes-file "$RUNNER_TEMP/notes.md"

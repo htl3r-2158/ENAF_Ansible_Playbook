@@ -1,0 +1,281 @@
+---
+# ENAF-Server: Ersteinrichtung des Semaphore-Projekts (laeuft IM Semaphore-Container, Linux und Windows gleich)
+#
+#   docker compose exec -T -e ENAF_REPO_URL=... semaphore ansible-playbook -i localhost, -c local /enaf/bootstrap.yml
+#
+# Legt idempotent an: Projekt "ENAF", Repository, Inventories, Variable Groups, API-Token (als Secret) und das
+# Template "ENAF Semaphore einrichten". Danach startet es dieses Template -> Semaphore richtet die restlichen
+# Reiter und Templates selbst aus semaphore/enaf_projekt.yml ein (Ziel H7: keine manuellen Schritte).
+# Zugangsdaten kommen aus Umgebungsvariablen und werden nie ausgegeben.
+- name: "ENAF-Server einrichten"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    api: "{{ lookup('ansible.builtin.env', 'ENAF_API') | default('http://127.0.0.1:3000/api', true) }}"
+    admin_login: "{{ lookup('ansible.builtin.env', 'SEMAPHORE_ADMIN') | default('admin', true) }}"
+    admin_password: "{{ lookup('ansible.builtin.env', 'SEMAPHORE_ADMIN_PASSWORD') }}"
+    repo_url: "{{ lookup('ansible.builtin.env', 'ENAF_REPO_URL') | default('https://github.com/htl3r-2158/ENAF_Ansible_Playbook', true) }}"
+    repo_branch: "{{ lookup('ansible.builtin.env', 'ENAF_REPO_BRANCH') | default('main', true) }}"
+    repo_user: "{{ lookup('ansible.builtin.env', 'ENAF_REPO_USER') }}"
+    repo_token: "{{ lookup('ansible.builtin.env', 'ENAF_REPO_TOKEN') }}"
+    run_setup: "{{ lookup('ansible.builtin.env', 'ENAF_RUN_SETUP') | default('true', true) | bool }}"
+    project_name: ENAF
+  tasks:
+    - name: Warten, bis Semaphore antwortet
+      ansible.builtin.uri:
+        url: "{{ api }}/ping"
+        return_content: true
+      register: ping
+      until: ping.status == 200
+      retries: 60
+      delay: 2
+
+    - name: Anmelden (Admin aus enaf.env)
+      ansible.builtin.uri:
+        url: "{{ api }}/auth/login"
+        method: POST
+        body_format: json
+        body: {auth: "{{ admin_login }}", password: "{{ admin_password }}"}
+        status_code: [200, 204]
+      register: login
+      no_log: true
+
+    - name: Sitzung merken
+      ansible.builtin.set_fact:
+        cookie: {Cookie: "{{ login.cookies_string }}"}
+      no_log: true
+
+    - name: Projekte lesen
+      ansible.builtin.uri: {url: "{{ api }}/projects", headers: "{{ cookie }}"}
+      register: projects
+      no_log: true
+
+    - name: Projekt ENAF anlegen
+      ansible.builtin.uri:
+        url: "{{ api }}/projects"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body: {name: "{{ project_name }}", alert: false}
+        status_code: 201
+      when: projects.json | selectattr('name', 'equalto', project_name) | list | length == 0
+      no_log: true
+
+    - name: Projekt-ID bestimmen
+      ansible.builtin.uri: {url: "{{ api }}/projects", headers: "{{ cookie }}"}
+      register: projects2
+      no_log: true
+
+    - name: Basis-URL des Projekts
+      ansible.builtin.set_fact:
+        pid: "{{ (projects2.json | selectattr('name', 'equalto', project_name) | first).id }}"
+
+    - name: Bestehende Eintraege lesen
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/{{ item }}", headers: "{{ cookie }}"}
+      loop: [keys, repositories, inventory, environment, templates]
+      register: cur
+      no_log: true
+
+    - name: Namen der bestehenden Eintraege
+      ansible.builtin.set_fact:
+        have_keys: "{{ cur.results[0].json | items2dict(key_name='name', value_name='id') }}"
+        have_repos: "{{ cur.results[1].json | map(attribute='name') | list }}"
+        have_inv: "{{ cur.results[2].json | map(attribute='name') | list }}"
+        have_env: "{{ cur.results[3].json | map(attribute='name') | list }}"
+        have_tpl: "{{ cur.results[4].json | map(attribute='name') | list }}"
+
+    - name: Schluessel "None" anlegen
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/keys"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body: {project_id: "{{ pid | int }}", name: None, type: none}
+        status_code: [201, 204]
+      when: "'None' not in have_keys"
+
+    - name: Zugang zum privaten Repository (Benutzer + Token) anlegen
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/keys"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body:
+          project_id: "{{ pid | int }}"
+          name: github
+          type: login_password
+          login_password: {login: "{{ repo_user }}", password: "{{ repo_token }}"}
+        status_code: [201, 204]
+      when: repo_token | length > 0 and 'github' not in have_keys
+      no_log: true
+
+    - name: Schluessel neu lesen
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/keys", headers: "{{ cookie }}"}
+      register: keys2
+      no_log: true
+
+    - name: Schluessel-IDs
+      ansible.builtin.set_fact:
+        key_none: "{{ (keys2.json | selectattr('name', 'equalto', 'None') | first).id }}"
+        key_repo: >-
+          {{ (keys2.json | selectattr('name', 'equalto', 'github') | first).id
+             if (repo_token | length > 0) else (keys2.json | selectattr('name', 'equalto', 'None') | first).id }}
+
+    - name: Repository anlegen
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/repositories"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body: {project_id: "{{ pid | int }}", name: ENAF Ansible Playbook, git_url: "{{ repo_url }}",
+               git_branch: "{{ repo_branch }}", ssh_key_id: "{{ key_repo | int }}"}
+        status_code: [201, 204]
+      when: "'ENAF Ansible Playbook' not in have_repos"
+
+    - name: Repository-ID
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/repositories", headers: "{{ cookie }}"}
+      register: repos2
+
+    - name: Inventories anlegen (Dateien aus dem Repository)
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/inventory"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body: "{{ item.body | combine({'project_id': pid | int, 'ssh_key_id': key_none | int}) }}"
+        status_code: [201, 204]
+      loop:
+        - {name: windows, body: {name: windows, type: file, inventory: inventory/windows.yml,
+                                 repository_id: "{{ (repos2.json | selectattr('name', 'equalto', 'ENAF Ansible Playbook') | first).id }}"}}
+        - {name: labor, body: {name: labor, type: file, inventory: inventory/labor.yml,
+                               repository_id: "{{ (repos2.json | selectattr('name', 'equalto', 'ENAF Ansible Playbook') | first).id }}"}}
+        - {name: server, body: {name: server, type: static, inventory: "localhost ansible_connection=local"}}
+      loop_control: {label: "{{ item.name }}"}
+      when: item.name not in have_inv
+
+    - name: Variable Groups anlegen (Secrets traegt der Admin danach in der Oberflaeche ein)
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/environment"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body: "{{ item.body | combine({'project_id': pid | int}) }}"
+        status_code: [201, 204]
+      loop:
+        - {name: windows, body: {name: windows, json: '{"windows_user": "ansible"}',
+                                 env: '{"ANSIBLE_CALLBACK_RESULT_FORMAT": "yaml"}'}}
+        - {name: ENAF Secrets, body: {name: ENAF Secrets, json: '{}', env: '{"ANSIBLE_CALLBACK_RESULT_FORMAT": "yaml"}'}}
+      loop_control: {label: "{{ item.name }}"}
+      when: item.name not in have_env
+
+    - name: API-Token fuer das Setup-Template erzeugen
+      ansible.builtin.uri:
+        url: "{{ api }}/user/tokens"
+        method: POST
+        headers: "{{ cookie }}"
+        status_code: 201
+      register: token
+      when: "'ENAF Semaphore API' not in have_env"
+      no_log: true
+
+    - name: Variable Group "ENAF Semaphore API" mit dem Token als Secret
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/environment"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body:
+          project_id: "{{ pid | int }}"
+          name: ENAF Semaphore API
+          json: '{}'
+          env: '{"ANSIBLE_CALLBACK_RESULT_FORMAT": "yaml"}'
+          secrets: [{name: semaphore_api_token, secret: "{{ token.json.id }}", type: var, operation: create}]
+        status_code: [201, 204]
+      when: "'ENAF Semaphore API' not in have_env"
+      no_log: true
+
+    - name: IDs fuer das Setup-Template
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/{{ item }}", headers: "{{ cookie }}"}
+      loop: [inventory, environment]
+      register: ids
+
+    - name: Template "ENAF Semaphore einrichten" anlegen
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/templates"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body:
+          project_id: "{{ pid | int }}"
+          name: ENAF Semaphore einrichten
+          app: ansible
+          playbook: playbooks/enaf_semaphore_setup.yml
+          arguments: "[]"
+          repository_id: "{{ (repos2.json | selectattr('name', 'equalto', 'ENAF Ansible Playbook') | first).id | int }}"
+          inventory_id: "{{ (ids.results[0].json | selectattr('name', 'equalto', 'server') | first).id | int }}"
+          environment_id: "{{ (ids.results[1].json | selectattr('name', 'equalto', 'ENAF Semaphore API') | first).id | int }}"
+          survey_vars:
+            - name: enaf_semaphore_apply
+              title: Ausführen
+              type: enum
+              values: [{name: "Nur Vorschau (ändert nichts)", value: "false"}, {name: Anwenden, value: "true"}]
+              default_value: "false"
+        status_code: 201
+      when: "'ENAF Semaphore einrichten' not in have_tpl"
+
+    - name: Setup-Template suchen
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/templates", headers: "{{ cookie }}"}
+      register: tpls2
+
+    - name: Projekt aus dem Repository einrichten (Template "ENAF Semaphore einrichten", Anwenden)
+      ansible.builtin.uri:
+        url: "{{ api }}/project/{{ pid }}/tasks"
+        method: POST
+        headers: "{{ cookie }}"
+        body_format: json
+        body:
+          template_id: "{{ (tpls2.json | selectattr('name', 'equalto', 'ENAF Semaphore einrichten') | first).id | int }}"
+          environment: '{"enaf_semaphore_apply": "true"}'
+        status_code: 201
+      register: task
+      when: run_setup
+
+    - name: Auf das Ende des Setup-Laufs warten
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/tasks/{{ task.json.id }}", headers: "{{ cookie }}"}
+      register: task_state
+      until: task_state.json.status in ['success', 'error', 'stopped']
+      retries: 90
+      delay: 4
+      when: run_setup
+
+    - name: Ausgabe des Setup-Laufs
+      ansible.builtin.uri: {url: "{{ api }}/project/{{ pid }}/tasks/{{ task.json.id }}/output", headers: "{{ cookie }}"}
+      register: task_out
+      when: run_setup
+
+    - name: Ergebnis
+      ansible.builtin.debug:
+        msg: >-
+          {{ ['Setup-Lauf #' ~ task.json.id ~ ': ' ~ task_state.json.status]
+             + (task_out.json | map(attribute='output') | map('regex_replace', '\x1b\[[0-9;]*m', '') | list)[-25:] }}
+      when: run_setup
+
+    - name: Setup-Lauf muss erfolgreich sein
+      ansible.builtin.assert:
+        that: task_state.json.status == 'success'
+        fail_msg: >-
+          Der Lauf "ENAF Semaphore einrichten" ist fehlgeschlagen (siehe oben). Haeufigste Ursache: das
+          Repository ist privat -> ENAF_REPO_USER/ENAF_REPO_TOKEN setzen und "enaf setup" erneut ausfuehren.
+        quiet: true
+      when: run_setup
+
+    - name: Naechste Schritte
+      ansible.builtin.debug:
+        msg:
+          - "ENAF-Server ist eingerichtet: Projekt '{{ project_name }}' (Reiter Unterricht, Auswertung, ...)."
+          - "In der Oberflaeche noch eintragen (Variable Groups):"
+          - "  windows      -> Secret windows_password (WinRM-Passwort der Schueler-PCs)"
+          - "  ENAF Secrets -> Secret vault_ansible_password (H1/H2 im Labor), optional enaf_eval_passwords"
+          - "Admin-Passwort aendern: Benutzer-Menue > Passwort."

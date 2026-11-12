@@ -54,3 +54,77 @@ jobs:
             -e topologie=klasse1/plf_vorbereitung_novatech | tee "$RUNNER_TEMP/h6.log"
           grep -q "pc-loesung .*95/95 .*Sehr gut" "$RUNNER_TEMP/h6.log"
           grep -q "pc-fehler .*Gut (2)" "$RUNNER_TEMP/h6.log"
+
+      - name: Windows-Installer (PowerShell-Syntax)
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem product/windows/*.ps1, roles/enaf_eval/files/*.ps1) {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e)
+            "{0}: {1} Fehler" -f $f.Name, $e.Count; $bad += $e.Count
+          }
+          if ($bad) { exit 1 }
+
+  # Ende-zu-Ende-Test des Linux-Installers auf einem frischen Ubuntu (Docker ist auf dem Runner vorhanden)
+  produkt:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Debian-Paket bauen
+        run: bash product/linux/build-deb.sh
+
+      - name: Docker auf dem Runner (Diagnose)
+        run: |
+          dpkg -l | grep -Ei '^ii +(docker|moby|containerd)' || true
+          docker compose version
+
+      - name: Paket installieren (wie ein Admin an der Schule)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/enaf-server_*_all.deb
+          sudo enaf status
+
+      - name: Zugang zu diesem privaten Repository eintragen (Job-Token, nur Leserechte, laeuft mit dem Job ab)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          sudo sed -i -e "s|^ENAF_REPO_USER=.*|ENAF_REPO_USER=\"x-access-token\"|" \
+                      -e "s|^ENAF_REPO_TOKEN=.*|ENAF_REPO_TOKEN=\"$TOKEN\"|" \
+                      -e "s|^ENAF_REPO_BRANCH=.*|ENAF_REPO_BRANCH=\"$BRANCH\"|" /etc/enaf/enaf.env
+
+      - name: Projekt einrichten (Bootstrap + Template "ENAF Semaphore einrichten")
+        run: sudo enaf setup
+
+      - name: Ergebnis ueber die API pruefen
+        run: |
+          PW=$(sudo sed -n 's/^SEMAPHORE_ADMIN_PASSWORD="\(.*\)"$/\1/p' /etc/enaf/enaf.env)
+          echo "::add-mask::$PW"
+          A=http://127.0.0.1:3000/api
+          curl -fsS -c "$RUNNER_TEMP/c" -H 'Content-Type: application/json' \
+               -d "{\"auth\":\"admin\",\"password\":\"$PW\"}" "$A/auth/login"
+          P=$(curl -fsS -b "$RUNNER_TEMP/c" "$A/projects" | jq '.[] | select(.name=="ENAF") | .id')
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/views" | jq -r '.[].title' | tee "$RUNNER_TEMP/views"
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" | jq -r '.[].name' | sort | tee "$RUNNER_TEMP/tpl"
+          for v in Unterricht Auswertung Konfigurationen Einrichtung Server; do grep -qx "$v" "$RUNNER_TEMP/views"; done
+          for t in "Unterricht starten" "Abgabe & Auswertung" "H6 Auswertung" "H6 Selbstkontrolle (ohne Punkte)" "ENAF Semaphore einrichten"; do
+            grep -qx "$t" "$RUNNER_TEMP/tpl"
+          done
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" \
+            | jq -e '.[] | select(.name=="H6 Auswertung") | .survey_vars[] | select(.name=="topologie") | .values | length >= 3'
+
+      - name: Zweiter Setup-Lauf (muss idempotent sein)
+        run: sudo enaf setup | tee "$RUNNER_TEMP/setup2.log" && ! grep -q "NEU      " "$RUNNER_TEMP/setup2.log"
+
+      - name: Betrieb (Backup, Neustart)
+        run: |
+          sudo enaf backup
+          sudo systemctl restart enaf-server && sleep 5 && sudo enaf status
+
+      - name: Deinstallation
+        run: |
+          sudo apt-get remove -y enaf-server
+          ! docker ps --format '{{.Names}}' | grep -q enaf-semaphore

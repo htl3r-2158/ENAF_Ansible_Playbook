@@ -11,6 +11,9 @@
     e2e_projekt: ENAF_E2E_NovaTech
     e2e_x: 5
     e2e_variante: loesung
+    # alternativ: Befehle aus <geraet>.vpc-Dateien laden (Ordner relativ zu tests/), z. B.
+    #   durchlauf/win-client/ENAF_Durchlauf_NovaTech/musterloesung   (Zeilen mit # sind Kommentare)
+    e2e_vpc_quelle: ""
     e2e_vpcs:
       loesung:
         PC-Empfang: ["ip 10.11.{{ e2e_x }}.1/26 10.11.{{ e2e_x }}.62", "ip dns 9.9.9.9", "save"]
@@ -21,12 +24,30 @@
       fehler:
         Laptop-Entwicklung: ["ip 10.12.{{ e2e_x }}.1/24 10.12.{{ e2e_x }}.254", "save"]
   tasks:
-    - name: "VPCS konfigurieren ({{ e2e_variante }})"
+    - name: VPCS-Befehle aus .vpc-Dateien lesen
+      ansible.builtin.set_fact:
+        e2e_befehle: >-
+          {{ e2e_befehle | default({}) | combine({(item | basename | splitext | first):
+             (lookup('ansible.builtin.file', item).splitlines() | map('trim') | reject('match', '^(#|$)') | list)
+             + ['save']}) }}
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/../' ~ e2e_vpc_quelle ~ '/*.vpc') | sort }}"
+      loop_control:
+        label: "{{ item | basename }}"
+      when: e2e_vpc_quelle | length > 0
+
+    - name: .vpc-Dateien muessen vorhanden sein
+      ansible.builtin.assert:
+        that: e2e_befehle | default({}) | length > 0
+        fail_msg: "Keine .vpc-Dateien unter tests/{{ e2e_vpc_quelle }}"
+        quiet: true
+      when: e2e_vpc_quelle | length > 0
+
+    - name: "VPCS konfigurieren ({{ e2e_vpc_quelle or e2e_variante }})"
       ansible.windows.win_powershell:
         script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/Set-VpcsConfig.ps1') }}"
         parameters:
           ProjectName: "{{ e2e_projekt }}"
-          CommandsJson: "{{ e2e_vpcs[e2e_variante] | to_json }}"
+          CommandsJson: "{{ (e2e_befehle if e2e_vpc_quelle | length > 0 else e2e_vpcs[e2e_variante]) | to_json }}"
         depth: 10
       register: e2e_vpcs_result
 

@@ -1,0 +1,3 @@
+# Laptop-Entwicklung - musterloesung (NovaTech, x = 12)
+ip 10.12.12.129/25 10.12.12.254
+ip dns 9.9.9.9

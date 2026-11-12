@@ -60,27 +60,33 @@ try {
         }
         function Send-Cmd([string]$Cmd, [int]$Sec) { $b = $enc.GetBytes("$Cmd`r"); $s.Write($b, 0, $b.Length); return (Wait-Prompt $Sec) }
         [void](Send-Cmd '' 10)
-        $answers = @()
-        foreach ($c in $prop.Value) {
-            $out = Send-Cmd $c 15
-            # Antwort von VPCS ohne Echo und Prompt - z. B. eine Fehlermeldung bei ungueltigem Gateway
-            $answers += @(($out -split "`r?`n") | ForEach-Object { $_.Trim() } |
-                          Where-Object { $_ -and $_ -ne $c -and $_ -notmatch '>\s*$' -and $_ -notmatch '^Checking for duplicate' })
-        }
         # Kontrolle: hat VPCS die Adresse wirklich uebernommen? (VPCS lehnt z. B. ein Gateway ausserhalb des Netzes ab)
         $want = @($prop.Value | Where-Object { $_ -match '^ip \d+\.\d+\.\d+\.\d+/\d+' } | Select-Object -Last 1)
-        $shown = Send-Cmd 'show ip' 10
-        $client.Close()
-        if ($want.Count -gt 0) {
-            $exp = ([regex]::Match($want[0], '^ip (\S+)')).Groups[1].Value
-            $have = ([regex]::Match($shown, 'IP/MASK\s*:\s*(\S+)')).Groups[1].Value
-            if ($have -ne $exp) {
-                $result.geraete[$prop.Name] = "FEHLER: VPCS zeigt '$have' statt '$exp' - Antwort: " + ($answers -join ' / ')
-                $failed = $true
-                continue
+        $exp = ''; if ($want.Count -gt 0) { $exp = ([regex]::Match($want[0], '^ip (\S+)')).Groups[1].Value }
+        $have = ''; $try = 0
+        # Frisch gestartete VPCS verschlucken Eingaben, solange sie ihre Startdatei abarbeiten (Durchlauf, Task #82)
+        # -> bis zu 3 Versuche mit Pause; eine echte Ablehnung (z. B. Gateway ausserhalb des Netzes) bleibt ein Fehler.
+        while ($try -lt 3) {
+            $try++
+            $answers = @()
+            foreach ($c in $prop.Value) {
+                $out = Send-Cmd $c 15
+                # Antwort von VPCS ohne Echo und Prompt - z. B. eine Fehlermeldung bei ungueltigem Gateway
+                $answers += @(($out -split "`r?`n") | ForEach-Object { $_.Trim() } |
+                              Where-Object { $_ -and $_ -ne $c -and $_ -notmatch '>\s*$' -and $_ -notmatch '^Checking for duplicate' })
             }
+            $have = ([regex]::Match((Send-Cmd 'show ip' 10), 'IP/MASK\s*:\s*(\S+)')).Groups[1].Value
+            if (-not $exp -or $have -eq $exp) { break }
+            Start-Sleep -Seconds 5
+            [void](Send-Cmd '' 10)
         }
-        $result.geraete[$prop.Name] = 'ok: ' + (($prop.Value) -join ' | ')
+        $client.Close()
+        if ($exp -and $have -ne $exp) {
+            $result.geraete[$prop.Name] = "FEHLER: VPCS zeigt '$have' statt '$exp' (nach $try Versuchen) - Antwort: " + ($answers -join ' / ')
+            $failed = $true
+            continue
+        }
+        $result.geraete[$prop.Name] = 'ok: ' + (($prop.Value) -join ' | ') + $(if ($try -gt 1) { " ($try. Versuch)" } else { '' })
     }
     $result.ok = -not $failed
 } catch { $result.error = $_.Exception.Message }

@@ -369,7 +369,14 @@ def enaf_eval_detect_params(state, rubric, overrides=None):
             values[name] = spec['standard']
             info.append('%s = %s (%s, Standardwert - nicht erkannt)' % (name, values[name], label))
         else:
-            errors.append('%s (%s) konnte nicht erkannt werden - bitte beim Start vorgeben' % (name, label))
+            # Hinweis auf die haeufigste Ursache: Geraete nicht gestartet bzw. nicht auslesbar
+            # (Semaphore-Task #74: Projekt mit gestoppten Geraeten ausgewaehlt)
+            down = sorted(n for n, d in devices.items() if isinstance(d, dict) and not d.get('ok'))
+            hint = ''
+            if down:
+                hint = ' - %d von %d Geräten nicht auslesbar (z. B. nicht gestartet: %s%s)' % (
+                    len(down), len(devices), ', '.join(down[:4]), ' …' if len(down) > 4 else '')
+            errors.append('%s (%s) konnte nicht erkannt werden%s - bitte beim Start vorgeben' % (name, label, hint))
     return {'values': values, 'info': info, 'errors': errors}
 
 

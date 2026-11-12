@@ -84,6 +84,21 @@ class TestPreconditionPerDevice(unittest.TestCase):
         self.assertEqual(dl[0].get('voraussetzung'), 'hostname')
 
 
+class TestParamHintStoppedDevices(unittest.TestCase):
+    """Semaphore-Task #74: Projekt mit gestoppten Geraeten -> Meldung soll die Ursache nennen."""
+
+    def test_hint_names_stopped_devices(self):
+        rubric = load('evaluation/klasse1/plf_vorbereitung_novatech.yml')
+        st = F.novatech_solution(5)
+        for d in st['devices'].values():
+            d.clear()
+            d.update({'ok': False, 'error': 'nicht gestartet (Status: stopped)'})
+        res = E.enaf_eval_detect_params(st, rubric)
+        self.assertEqual(len(res['errors']), 1)
+        self.assertIn('13 von 13 Geräten nicht auslesbar', res['errors'][0])
+        self.assertIn('bitte beim Start vorgeben', res['errors'][0])
+
+
 class TestOverviewSelfCheck(unittest.TestCase):
     """E10 (Task #70): Die Klassenuebersicht nannte im Modus Selbstkontrolle in der Kopfzeile noch Punkte/Note."""
 

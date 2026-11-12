@@ -33,8 +33,8 @@ enaf_eval_feedback_dir: 'C:\ENAF\Auswertung'
 enaf_eval_report_host: ""                        # Inventory-Name des Lehrer-PCs fuer die Klassenuebersicht
 enaf_eval_report_dir: 'C:\ENAF\Auswertung\Klasse'
 
-# Der Lauf schlaegt nur fehl, wenn ein PC gar nicht ausgewertet werden konnte (nicht bei schlechten Punkten)
-enaf_eval_fail_on_error: false
+# Lauf rot markieren, wenn ein PC gar nicht ausgewertet werden konnte (nie wegen schlechter Punkte)
+enaf_eval_fail_on_error: true
 
 # Nur fuer Tests (Simulator): GNS3-API direkt statt aus gns3_server.ini
 enaf_eval_controller_url: ""

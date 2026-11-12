@@ -16,6 +16,7 @@
 - name: "ENAF H6 - Topologien auswerten"
   hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
   gather_facts: false
+  ignore_unreachable: true      # ausgeschaltete PCs erscheinen in der Klassenuebersicht statt den Lauf abzubrechen
   roles:
     - enaf_eval
 

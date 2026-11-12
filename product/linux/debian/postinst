@@ -1,0 +1,50 @@
+#!/bin/sh
+# enaf-server postinst: Konfiguration mit Zufalls-Geheimnissen erzeugen (nur beim ersten Mal), Dienst starten
+set -e
+
+ENV_FILE=/etc/enaf/enaf.env
+
+rand() { openssl rand -base64 "$1" | tr -dc 'A-Za-z0-9' | head -c "$2"; }
+
+case "$1" in
+  configure)
+    mkdir -p /etc/enaf
+    chmod 700 /etc/enaf
+    if [ ! -f "$ENV_FILE" ]; then
+      umask 077
+      cat > "$ENV_FILE" <<EOF
+# ENAF-Server - Konfiguration (nur fuer root lesbar). Nach Aenderungen: sudo systemctl restart enaf-server
+ENAF_SEMAPHORE_VERSION="v2.19.17"
+ENAF_PORT="3000"
+TZ="Europe/Vienna"
+SEMAPHORE_ADMIN="admin"
+SEMAPHORE_ADMIN_NAME="ENAF Admin"
+SEMAPHORE_ADMIN_EMAIL="admin@enaf.local"
+SEMAPHORE_ADMIN_PASSWORD="$(rand 24 20)"
+SEMAPHORE_ACCESS_KEY_ENCRYPTION="$(openssl rand -base64 32)"
+# Git-Repository mit den ENAF-Playbooks. Bei privatem Repository: Benutzer + Token (nur Leserechte!)
+ENAF_REPO_URL="https://github.com/htl3r-2158/ENAF_Ansible_Playbook"
+ENAF_REPO_BRANCH="main"
+ENAF_REPO_USER=""
+ENAF_REPO_TOKEN=""
+EOF
+      chmod 600 "$ENV_FILE"
+      FIRST=1
+    fi
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload
+      systemctl enable enaf-server >/dev/null 2>&1 || true
+      systemctl restart enaf-server || echo "WARNUNG: enaf-server konnte nicht starten (sudo enaf logs)"
+    fi
+    echo "------------------------------------------------------------------"
+    echo " ENAF-Server installiert. Weboberflaeche: http://<server>:3000"
+    echo "   Admin-Zugang anzeigen:     sudo enaf passwort"
+    if [ -n "${FIRST:-}" ]; then
+      echo "   Projekt einrichten:        sudo enaf setup"
+      echo "   (privates Repo: zuerst ENAF_REPO_USER/ENAF_REPO_TOKEN in $ENV_FILE eintragen)"
+    fi
+    echo "------------------------------------------------------------------"
+    ;;
+esac
+
+exit 0

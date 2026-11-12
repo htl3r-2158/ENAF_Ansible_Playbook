@@ -1,0 +1,43 @@
+# ============================================================================
+# ENAF Ziel-H6/O4 - Defaults der Rolle enaf_eval (zentrale Auswertung)
+# Alles hier kann in Semaphore als Survey-Variable oder Extra Variable gesetzt werden.
+# ============================================================================
+
+# Welche Aufgabe? Pfad unter evaluation/ ohne .yml (gleicher Name wie die H2-Topologie)
+topologie: ""
+enaf_eval_dir: "{{ (playbook_dir ~ '/../evaluation') | ansible.builtin.realpath }}"
+enaf_eval_topo_dir: "{{ (playbook_dir ~ '/../topologies') | ansible.builtin.realpath }}"
+
+# GNS3-Projekt am Schueler-PC; leer = "name" aus dem Bewertungsschema
+enaf_eval_project_name: ""
+
+# Parameter des Schemas (z. B. x = Katalognummer). Leer = automatisch erkennen.
+#   Survey-Kurzform:   katalognummer: 5
+#   pro PC im Inventory: host_vars/r076-pc01.yml -> enaf_eval_params: {x: 5}
+katalognummer: ""
+enaf_eval_params: {}
+
+# Konsolen-/enable-Passwoerter, die beim Auslesen probiert werden (Schema "zugang.passwoerter" kommt dazu).
+# In Semaphore als Secret in der Variable Group hinterlegen, nie ins Repo schreiben.
+enaf_eval_passwords: []
+
+enaf_eval_pings: true            # Ping-Tests aus dem Schema ausfuehren
+enaf_eval_details: true          # Feedback je Fehler im Log
+enaf_eval_show_points: true      # false = Selbstkontrolle ohne Punkte/Note
+enaf_eval_timeout: 90            # Sekunden pro Geraet bis zum Prompt (IOSv bootet langsam)
+enaf_eval_parallel: 6            # Geraete gleichzeitig pro PC
+enaf_eval_result_depth: 10       # win_powershell-Rueckgabetiefe (Standard 2 macht Pings/Ports zu Text)
+
+# Bericht als HTML-Dokument - NIE auf dem Semaphore-Server, nur auf Windows-PCs:
+enaf_eval_feedback_pc: false                     # Feedback-Seite am jeweiligen Schueler-PC ablegen
+enaf_eval_feedback_dir: 'C:\ENAF\Auswertung'
+enaf_eval_report_host: ""                        # Inventory-Name des Lehrer-PCs fuer die Klassenuebersicht
+enaf_eval_report_dir: 'C:\ENAF\Auswertung\Klasse'
+
+# Lauf rot markieren, wenn ein PC gar nicht ausgewertet werden konnte (nie wegen schlechter Punkte)
+enaf_eval_fail_on_error: true
+
+# Nur fuer Tests (Simulator): GNS3-API direkt statt aus gns3_server.ini
+enaf_eval_controller_url: ""
+# Nur fuer Tests ohne Windows-PC: Ist-Stand aus einer JSON-Datei am Controller statt per WinRM
+enaf_eval_test_state: ""

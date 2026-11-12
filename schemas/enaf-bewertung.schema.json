@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/htl3r-2158/ENAF_Ansible_Playbook/schemas/enaf-bewertung.schema.json",
+  "title": "ENAF Bewertungsschema",
+  "description": "Bewertungsschema einer ENAF-Lerntopologie (Ziel H6/O4). Format: evaluation/README.md",
+  "type": "object",
+  "required": ["name", "kategorien"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "minLength": 1, "description": "Name des GNS3-Projekts am Schueler-PC"},
+    "topologie": {"type": "string", "pattern": "^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$", "description": "Pfad der H2-Topologie ohne .yml, z. B. klasse1/plf_vorbereitung_novatech"},
+    "version": {"type": "integer", "minimum": 1},
+    "beschreibung": {"type": "string", "description": "Kurztext fuer die Auswahlliste in Semaphore"},
+    "erstellt": {"type": "string"},
+    "zugang": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"passwoerter": {"type": "array", "items": {"type": "string"}, "description": "Uebungspasswoerter laut Angabe (Konsole/enable)"}}
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "beschreibung": {"type": "string"},
+          "typ": {"enum": ["int", "str"]},
+          "bereich": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+          "standard": {},
+          "erkennen": {
+            "type": "array",
+            "items": {
+              "type": "object", "required": ["regex"], "additionalProperties": false,
+              "properties": {"geraete": {"$ref": "#/$defs/geraete"}, "regex": {"type": "string", "pattern": "\\("}}
+            }
+          }
+        }
+      }
+    },
+    "gruppen": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "topologie_kontrolle": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "aktiv": {"type": "boolean"}, "titel": {"type": "string"},
+        "punkte_pro_geraet": {"type": "number", "minimum": 0}, "punkte_pro_link": {"type": "number", "minimum": 0}
+      }
+    },
+    "notenschluessel": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "required": ["ab", "note"], "additionalProperties": false,
+                "properties": {"ab": {"type": "number", "minimum": 0, "maximum": 100}, "note": {"type": "string"}}}
+    },
+    "kategorien": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["id", "titel", "checks"], "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "titel": {"type": "string"},
+          "bonus": {"type": "boolean", "description": "Punkte zaehlen zusaetzlich, nicht zum Maximum"},
+          "checks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/check"}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "geraete": {
+      "description": "Geraetename(n) wie in GNS3 oder Gruppe mit @, z. B. '@router' oder [R1, R2]",
+      "oneOf": [{"type": "string", "minLength": 1}, {"type": "array", "minItems": 1, "items": {"type": "string"}}]
+    },
+    "regexliste": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+    "check": {
+      "type": "object",
+      "required": ["id", "typ", "geraete", "warum"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+        "titel": {"type": "string"},
+        "typ": {"enum": ["hostname", "config", "abschnitt", "interface", "route", "keine_route", "default_gateway", "vpcs", "ping", "ausgabe"]},
+        "geraete": {"$ref": "#/$defs/geraete"},
+        "punkte": {"type": "number", "minimum": 0, "description": "Punkte PRO GERAET"},
+        "warum": {"type": "string", "minLength": 1, "description": "Begruendung fuer das Feedback - wird den Schuelern angezeigt"},
+        "hinweis": {"type": "string"},
+        "einheit": {"type": "string"},
+        "erwartet_text": {"type": "string"},
+        "typische_fehler": {
+          "type": "array",
+          "items": {"type": "object", "required": ["regex", "diagnose"], "additionalProperties": false,
+                    "properties": {"regex": {"type": "string"}, "diagnose": {"type": "string"}}}
+        },
+        "erwartet": {"type": "string", "description": "hostname: erwarteter Hostname (Standard: Geraetename)"},
+        "muss": {"$ref": "#/$defs/regexliste"},
+        "eines_von": {"$ref": "#/$defs/regexliste"},
+        "darf_nicht": {"$ref": "#/$defs/regexliste"},
+        "abschnitt": {"type": "string"},
+        "interface": {"type": "string"},
+        "ip": {"type": "string"},
+        "aktiv": {"type": "boolean"},
+        "ziel": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+        "next_hop": {"type": "string"},
+        "nur_next_hop": {"type": "boolean"},
+        "netze": {"type": "array", "items": {"type": "string"}},
+        "netz": {"type": "string"},
+        "ab": {"type": "integer", "minimum": 0},
+        "gateway": {"type": "string"},
+        "dns": {"type": "string"},
+        "erwartet_erreichbar": {"type": "boolean"},
+        "befehl": {"type": "string", "pattern": "^show [A-Za-z0-9 ./:_|-]+$"},
+        "voraussetzung": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "ID eines anderen Checks, der erfuellt sein muss, damit dieser zaehlt"}
+      },
+      "allOf": [
+        {"if": {"properties": {"typ": {"const": "config"}}}, "then": {"anyOf": [{"required": ["muss"]}, {"required": ["eines_von"]}, {"required": ["darf_nicht"]}]}},
+        {"if": {"properties": {"typ": {"const": "abschnitt"}}}, "then": {"required": ["abschnitt", "muss"]}},
+        {"if": {"properties": {"typ": {"const": "interface"}}}, "then": {"required": ["interface"]}},
+        {"if": {"properties": {"typ": {"const": "route"}}}, "then": {"required": ["ziel"]}},
+        {"if": {"properties": {"typ": {"const": "keine_route"}}}, "then": {"required": ["netze"]}},
+        {"if": {"properties": {"typ": {"const": "default_gateway"}}}, "then": {"required": ["ip"]}},
+        {"if": {"properties": {"typ": {"const": "vpcs"}}}, "then": {"anyOf": [{"required": ["ip"]}, {"required": ["netz"]}]}},
+        {"if": {"properties": {"typ": {"const": "ping"}}}, "then": {"required": ["ziel"]}},
+        {"if": {"properties": {"typ": {"const": "ausgabe"}}}, "then": {"required": ["befehl"]}}
+      ]
+    }
+  }
+}

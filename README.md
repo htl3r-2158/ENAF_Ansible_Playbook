@@ -66,7 +66,14 @@ Einmal pro Client vorher: `bootstrap/Enable-AnsibleWinRM.ps1` als Administrator 
 | H3 | `playbooks/gns3_config_backup.yml` | Router-Konfigurationen aus GNS3 sichern |
 | H4 | `playbooks/gns3_config_restore.yml` | Router-Konfigurationen aus dem Backup zurückspielen |
 | H3 | `playbooks/gns3_discover.yml` | geöffnete GNS3-Projekte und Nodes anzeigen |
+| H5 | `playbooks/enaf_unterricht_starten.yml` | Workflow: PCs prüfen → Topologie prüfen → aufbauen + Geräte starten |
+| H5/H6 | `playbooks/enaf_abgabe_auswertung.yml` | Workflow: (optional H3-Sicherung) → Auswertung |
+| H6/O4 | `playbooks/h6_auswertung.yml` | Topologien auslesen, bewerten (Punkte, Note, Feedback), Klassenübersicht |
+| H5/H7 | `playbooks/enaf_semaphore_setup.yml` | Semaphore-Reiter/Templates/Auswahllisten aus `semaphore/enaf_projekt.yml` |
 | – | `playbooks/win_test.yml` | WinRM-Verbindungstest |
+
+H5–H7: Anleitung `docs/H5_H6_H7_Anleitung.md`, Bewertungsschemata `evaluation/README.md`,
+Installer für einen neuen ENAF-Server `docs/ENAF_Produkt.md`, Tests `tests/` (CI: `.github/workflows/enaf-ci.yml`).
 
 Details: `docs/H1_GNS3VM.md`, `docs/H2_Topologien.md`. Neue Topologie aus einem GNS3-Projekt: `tools/gns3_to_yaml.py`.
 

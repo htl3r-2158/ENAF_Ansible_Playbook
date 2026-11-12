@@ -1,0 +1,332 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
+# ENAF Ziel-H6/O4 - Bewertungsschema zur Topologie topologies/klasse1/plf_vorbereitung_novatech.yml
+# Format: siehe evaluation/README.md
+#
+# Adressen laut Angabe (x = Katalognummer, N = niedrigste, H = hoechste, H-1 = zweithoechste Hostadresse):
+#   V-ISP  81.217.64.32/28   R-PROVIDER Gi0/0 .33   R-ZENTRALE Gi0/0 .46
+#   V-EMP  172.31.x.32/30    R-ZENTRALE Gi0/1 .H(.34)  R-EMPFANG Gi0/0 .N(.33)
+#   V-ENT  172.31.x.36/30    R-ZENTRALE Gi0/2 .H(.38)  R-ENTWICKLUNG Gi0/0 .N(.37)
+#   V-VER  172.31.x.40/30    R-ZENTRALE Gi0/3 .H(.42)  R-VERWALTUNG Gi0/0 .N(.41)
+#   EMPFANG     10.11.x.0/26    Router .62 (H), Switch .61 (H-1), PC .1 (N)
+#   ENTWICKLUNG 10.12.x.128/25  Router .254,    Switch .253,      PC .129
+#   VERWALTUNG  10.13.x.224/27  Router .254,    Switch .253,      PC .225
+#   INTERNET    9.9.9.0/24      R-PROVIDER Gi0/1 .254, DNS .9, Web .80
+name: PLF_Vorbereitung_NovaTech
+topologie: klasse1/plf_vorbereitung_novatech
+version: 1
+beschreibung: PLF-Vorbereitung NovaTech - Grundkonfiguration, Adressierung, statisches Routing
+
+# Parameter werden in alle Texte mit {{ x }} eingesetzt.
+# Reihenfolge: Vorgabe beim Start (Survey / Inventory) > automatische Erkennung > Fehler
+parameter:
+  x:
+    beschreibung: Katalognummer
+    typ: int
+    bereich: [1, 254]
+    erkennen:
+      - {geraete: '@router', regex: '^ ip address 172\.31\.(\d+)\.\d+ 255\.255\.255\.252'}
+      - {geraete: '@router,@switch', regex: '^ ip address 10\.1[123]\.(\d+)\.\d+ '}
+      - {geraete: '@pc_lan', regex: 'IP/MASK\s*:\s*10\.1[123]\.(\d+)\.'}
+
+gruppen:
+  provider: [R-PROVIDER]
+  router: [R-ZENTRALE, R-EMPFANG, R-ENTWICKLUNG, R-VERWALTUNG]
+  switch: [SW-EMPFANG, SW-ENTWICKLUNG, SW-VERWALTUNG]
+  ios: ['@provider', '@router', '@switch']
+  pc_lan: [PC-Empfang, Laptop-Entwicklung, PC-Verwaltung]
+  server: [DNS-Server, Webserver]
+
+# Topologie-Kontrolle aus der H2-Datei (Geraete vorhanden/gestartet, Kabel richtig gesteckt)
+topologie_kontrolle:
+  aktiv: true
+  punkte_pro_geraet: 0      # 0 = nur Feedback, keine Punkte
+  punkte_pro_link: 0
+
+notenschluessel:
+  - {ab: 89, note: Sehr gut (1)}
+  - {ab: 76, note: Gut (2)}
+  - {ab: 63, note: Befriedigend (3)}
+  - {ab: 50, note: Genügend (4)}
+  - {ab: 0, note: Nicht genügend (5)}
+
+kategorien:
+  # ------------------------------------------------------------------------------------------
+  - id: grund
+    titel: 1. Grundkonfiguration (Router und Switches)
+    checks:
+      - id: hostname
+        titel: Hostname laut Netzwerkplan
+        typ: hostname
+        geraete: '@ios'
+        punkte: 0.5
+        warum: >-
+          Der Hostname identifiziert das Gerät im Prompt, in Logs und bei CDP. Mit dem Standardnamen
+          "Router"/"Switch" ist bei mehreren Geräten nicht mehr erkennbar, auf welchem man gerade arbeitet.
+        hinweis: hostname <Name> im globalen Konfigurationsmodus.
+
+      - id: enable_secret
+        titel: Privileged-Mode mit enable secret geschützt
+        typ: config
+        geraete: '@ios'
+        punkte: 0.5
+        muss: '^enable secret '
+        erwartet_text: enable secret <Passwort>
+        warum: >-
+          Ohne enable-Passwort kann jeder mit Konsolenzugang die komplette Konfiguration ändern.
+          "enable secret" speichert das Passwort als Hash, "enable password" nur im Klartext bzw.
+          leicht umkehrbar (Typ 7).
+        hinweis: enable secret <Passwort> (nicht enable password).
+        typische_fehler:
+          - {regex: '^enable password ', diagnose: 'Es wurde "enable password" statt "enable secret" verwendet'}
+
+      - id: console
+        titel: Konsole mit Passwort und login
+        typ: abschnitt
+        geraete: '@ios'
+        punkte: 0.5
+        abschnitt: '^line con 0'
+        muss: ['^password ', '^login']
+        warum: >-
+          "password" allein schützt nicht - erst "login" aktiviert die Abfrage. Ohne beides hat jeder
+          mit physischem Zugang sofort eine Sitzung am Gerät.
+        hinweis: line con 0 / password <pw> / login
+
+      - id: vty
+        titel: VTY-Zugang (Telnet/SSH) mit Passwort und login
+        typ: abschnitt
+        geraete: '@ios'
+        punkte: 0.5
+        abschnitt: '^line vty 0 4'
+        muss: ['^password ', '^login']
+        warum: >-
+          Über die VTY-Leitungen kommt man über das Netz auf das Gerät. Ohne Passwort ist Fernzugriff
+          entweder gar nicht möglich ("password required, but none set") oder ungeschützt.
+        hinweis: line vty 0 4 / password <pw> / login
+
+      - id: banner
+        titel: Banner (MOTD)
+        typ: config
+        geraete: '@ios'
+        punkte: 0.5
+        muss: '^banner motd'
+        erwartet_text: banner motd #...#
+        warum: Das Banner warnt vor unbefugtem Zugriff - in vielen Firmen und rechtlich vorgeschrieben.
+
+      - id: spe
+        titel: Passwörter verschlüsselt (service password-encryption)
+        typ: config
+        geraete: '@ios'
+        punkte: 0.5
+        muss: '^service password-encryption'
+        warum: >-
+          Ohne service password-encryption stehen Konsolen- und VTY-Passwörter im Klartext in der
+          Konfiguration (z. B. in Backups, show run auf dem Beamer).
+
+      - id: domain_lookup
+        titel: no ip domain-lookup
+        typ: config
+        geraete: '@ios'
+        punkte: 0.5
+        muss: '^no ip domain[- ]lookup'
+        erwartet_text: no ip domain-lookup
+        voraussetzung: hostname   # IOSv hat die Zeile ab Werk - zaehlt nur auf bearbeiteten Geraeten
+        warum: >-
+          Bei einem Tippfehler im Exec-Modus versucht der Router sonst, das Wort per DNS als Hostnamen
+          aufzulösen, und blockiert die Konsole für bis zu einer halben Minute.
+
+  # ------------------------------------------------------------------------------------------
+  - id: adressen
+    titel: 3. Router-Schnittstellen
+    checks:
+      - id: if_provider_isp
+        titel: R-PROVIDER Gi0/0 (V-ISP)
+        typ: interface
+        geraete: R-PROVIDER
+        interface: Gi0/0
+        ip: 81.217.64.33/28
+        punkte: 2
+        warum: Die Provider-Seite des Transfernetzes ist laut Plan .33 im Netz 81.217.64.32/28.
+      - id: if_provider_inet
+        titel: R-PROVIDER Gi0/1 (Internet)
+        typ: interface
+        geraete: R-PROVIDER
+        interface: Gi0/1
+        ip: 9.9.9.254/24
+        punkte: 2
+        warum: 9.9.9.254 ist das Gateway von DNS- und Webserver; stimmt es nicht, sind die Server isoliert.
+      - id: if_zentrale_isp
+        titel: R-ZENTRALE Gi0/0 (V-ISP)
+        typ: interface
+        geraete: R-ZENTRALE
+        interface: Gi0/0
+        ip: 81.217.64.46/28
+        punkte: 2
+        warum: >-
+          .46 ist die höchste Hostadresse in 81.217.64.32/28 (Broadcast .47). Mit einer anderen Maske
+          oder Adresse liegen Zentrale und Provider nicht im selben Netz.
+      - id: if_zentrale_emp
+        titel: R-ZENTRALE Gi0/1 (V-EMP)
+        typ: interface
+        geraete: R-ZENTRALE
+        interface: Gi0/1
+        ip: '172.31.{{ x }}.34/30'
+        punkte: 2
+        warum: >-
+          Im /30-Transfernetz 172.31.{{ x }}.32 gibt es nur die Hosts .33 und .34. R-ZENTRALE bekommt
+          laut Plan die höchste Hostadresse (.H = .34), R-EMPFANG die niedrigste.
+      - id: if_zentrale_ent
+        titel: R-ZENTRALE Gi0/2 (V-ENT)
+        typ: interface
+        geraete: R-ZENTRALE
+        interface: Gi0/2
+        ip: '172.31.{{ x }}.38/30'
+        punkte: 2
+        warum: Transfernetz 172.31.{{ x }}.36/30 - Hosts .37 und .38, R-ZENTRALE hat .H = .38.
+      - id: if_zentrale_ver
+        titel: R-ZENTRALE Gi0/3 (V-VER)
+        typ: interface
+        geraete: R-ZENTRALE
+        interface: Gi0/3
+        ip: '172.31.{{ x }}.42/30'
+        punkte: 2
+        warum: Transfernetz 172.31.{{ x }}.40/30 - Hosts .41 und .42, R-ZENTRALE hat .H = .42.
+      - id: if_empfang_wan
+        titel: R-EMPFANG Gi0/0 (V-EMP)
+        typ: interface
+        geraete: R-EMPFANG
+        interface: Gi0/0
+        ip: '172.31.{{ x }}.33/30'
+        punkte: 2
+        warum: R-EMPFANG ist im Transfernetz 172.31.{{ x }}.32/30 die niedrigste Hostadresse (.N = .33).
+      - id: if_empfang_lan
+        titel: R-EMPFANG Gi0/1 (LAN Empfang)
+        typ: interface
+        geraete: R-EMPFANG
+        interface: Gi0/1
+        ip: '10.11.{{ x }}.62/26'
+        punkte: 2
+        warum: >-
+          10.11.{{ x }}.0/26 reicht von .0 bis .63; die höchste Hostadresse (.H) ist .62. Das ist das
+          Default-Gateway von Switch und PC im Empfang.
+      - id: if_entw_wan
+        titel: R-ENTWICKLUNG Gi0/0 (V-ENT)
+        typ: interface
+        geraete: R-ENTWICKLUNG
+        interface: Gi0/0
+        ip: '172.31.{{ x }}.37/30'
+        punkte: 2
+        warum: R-ENTWICKLUNG ist im Transfernetz 172.31.{{ x }}.36/30 die niedrigste Hostadresse (.37).
+      - id: if_entw_lan
+        titel: R-ENTWICKLUNG Gi0/1 (LAN Entwicklung)
+        typ: interface
+        geraete: R-ENTWICKLUNG
+        interface: Gi0/1
+        ip: '10.12.{{ x }}.254/25'
+        punkte: 2
+        warum: 10.12.{{ x }}.128/25 reicht von .128 bis .255; die höchste Hostadresse ist .254.
+      - id: if_verw_wan
+        titel: R-VERWALTUNG Gi0/0 (V-VER)
+        typ: interface
+        geraete: R-VERWALTUNG
+        interface: Gi0/0
+        ip: '172.31.{{ x }}.41/30'
+        punkte: 2
+        warum: R-VERWALTUNG ist im Transfernetz 172.31.{{ x }}.40/30 die niedrigste Hostadresse (.41).
+      - id: if_verw_lan
+        titel: R-VERWALTUNG Gi0/1 (LAN Verwaltung)
+        typ: interface
+        geraete: R-VERWALTUNG
+        interface: Gi0/1
+        ip: '10.13.{{ x }}.254/27'
+        punkte: 2
+        warum: 10.13.{{ x }}.224/27 reicht von .224 bis .255; die höchste Hostadresse ist .254.
+
+  # ------------------------------------------------------------------------------------------
+  - id: switches
+    titel: 4. Switches (Management-IP und Default-Gateway)
+    checks:
+      - {id: sw_emp_ip, titel: SW-EMPFANG Vlan1, typ: interface, geraete: SW-EMPFANG, interface: Vlan1,
+         ip: '10.11.{{ x }}.61/26', punkte: 2,
+         warum: 'Die Management-Adresse ist laut Plan die zweithöchste Hostadresse (.H-1 = .61). Ohne "no shutdown" auf Vlan1 ist der Switch nicht erreichbar.'}
+      - {id: sw_emp_gw, titel: SW-EMPFANG Default-Gateway, typ: default_gateway, geraete: SW-EMPFANG,
+         ip: '10.11.{{ x }}.62', punkte: 1,
+         warum: 'Ein Layer-2-Switch routet nicht. Ohne ip default-gateway kann er nur Geräte im eigenen Netz erreichen - Fernwartung aus der Zentrale ist dann unmöglich.'}
+      - {id: sw_ent_ip, titel: SW-ENTWICKLUNG Vlan1, typ: interface, geraete: SW-ENTWICKLUNG, interface: Vlan1,
+         ip: '10.12.{{ x }}.253/25', punkte: 2,
+         warum: 'Management-Adresse = zweithöchste Hostadresse im Netz 10.12.{{ x }}.128/25 (.253).'}
+      - {id: sw_ent_gw, titel: SW-ENTWICKLUNG Default-Gateway, typ: default_gateway, geraete: SW-ENTWICKLUNG,
+         ip: '10.12.{{ x }}.254', punkte: 1,
+         warum: 'Ein Layer-2-Switch braucht ip default-gateway (= Router-LAN-Adresse), um andere Netze zu erreichen.'}
+      - {id: sw_ver_ip, titel: SW-VERWALTUNG Vlan1, typ: interface, geraete: SW-VERWALTUNG, interface: Vlan1,
+         ip: '10.13.{{ x }}.253/27', punkte: 2,
+         warum: 'Management-Adresse = zweithöchste Hostadresse im Netz 10.13.{{ x }}.224/27 (.253).'}
+      - {id: sw_ver_gw, titel: SW-VERWALTUNG Default-Gateway, typ: default_gateway, geraete: SW-VERWALTUNG,
+         ip: '10.13.{{ x }}.254', punkte: 1,
+         warum: 'Ein Layer-2-Switch braucht ip default-gateway (= Router-LAN-Adresse), um andere Netze zu erreichen.'}
+
+  # ------------------------------------------------------------------------------------------
+  - id: endgeraete
+    titel: 5. Endgeräte (statisch, DNS 9.9.9.9)
+    checks:
+      - {id: pc_emp, titel: PC-Empfang, typ: vpcs, geraete: PC-Empfang, punkte: 2,
+         ip: '10.11.{{ x }}.1/26', gateway: '10.11.{{ x }}.62', dns: 9.9.9.9,
+         warum: 'Der PC bekommt die niedrigste Hostadresse (.N). Gateway muss die Router-Adresse im selben Netz sein, sonst erreicht der PC kein anderes Netz.'}
+      - {id: pc_ent, titel: Laptop-Entwicklung, typ: vpcs, geraete: Laptop-Entwicklung, punkte: 2,
+         ip: '10.12.{{ x }}.129/25', gateway: '10.12.{{ x }}.254', dns: 9.9.9.9,
+         warum: 'Niedrigste Hostadresse in 10.12.{{ x }}.128/25 ist .129 (nicht .1!). Gateway = R-ENTWICKLUNG Gi0/1.'}
+      - {id: pc_ver, titel: PC-Verwaltung, typ: vpcs, geraete: PC-Verwaltung, punkte: 2,
+         ip: '10.13.{{ x }}.225/27', gateway: '10.13.{{ x }}.254', dns: 9.9.9.9,
+         warum: 'Niedrigste Hostadresse in 10.13.{{ x }}.224/27 ist .225. Gateway = R-VERWALTUNG Gi0/1.'}
+      - {id: dns_srv, titel: DNS-Server, typ: vpcs, geraete: DNS-Server, punkte: 2,
+         ip: 9.9.9.9/24, gateway: 9.9.9.254,
+         warum: 'Adresse und Gateway stehen im Netzwerkplan (9.9.9.9 /24, GW 9.9.9.254).'}
+      - {id: web_srv, titel: Webserver, typ: vpcs, geraete: Webserver, punkte: 2,
+         ip: 9.9.9.80/24, gateway: 9.9.9.254,
+         warum: 'Adresse und Gateway stehen im Netzwerkplan (9.9.9.80 /24, GW 9.9.9.254).'}
+
+  # ------------------------------------------------------------------------------------------
+  - id: routing
+    titel: 6. Statisches Routing (mit Next-Hop-IP)
+    checks:
+      - {id: rt_z_emp, titel: R-ZENTRALE -> Netz Empfang, typ: route, geraete: R-ZENTRALE, punkte: 2,
+         ziel: '10.11.{{ x }}.0/26', next_hop: '172.31.{{ x }}.33', nur_next_hop: true,
+         warum: 'Die Zentrale kennt das Empfang-LAN nicht direkt. Next-Hop ist die Adresse von R-EMPFANG im Transfernetz (.33), Maske /26 = 255.255.255.192.'}
+      - {id: rt_z_ent, titel: R-ZENTRALE -> Netz Entwicklung, typ: route, geraete: R-ZENTRALE, punkte: 2,
+         ziel: '10.12.{{ x }}.128/25', next_hop: '172.31.{{ x }}.37', nur_next_hop: true,
+         warum: 'Netzadresse ist 10.12.{{ x }}.128 (nicht .0!) mit Maske 255.255.255.128; Next-Hop = R-ENTWICKLUNG (.37).'}
+      - {id: rt_z_ver, titel: R-ZENTRALE -> Netz Verwaltung, typ: route, geraete: R-ZENTRALE, punkte: 2,
+         ziel: '10.13.{{ x }}.224/27', next_hop: '172.31.{{ x }}.41', nur_next_hop: true,
+         warum: 'Netzadresse 10.13.{{ x }}.224 mit Maske 255.255.255.224; Next-Hop = R-VERWALTUNG (.41).'}
+      - {id: rt_z_def, titel: R-ZENTRALE Default-Route zum Provider, typ: route, geraete: R-ZENTRALE, punkte: 2,
+         ziel: 0.0.0.0/0, next_hop: 81.217.64.33, nur_next_hop: true,
+         warum: 'Alles, was nicht intern ist, geht zum Provider. Next-Hop ist R-PROVIDER im Netz V-ISP (.33).'}
+      - {id: rt_emp_def, titel: R-EMPFANG Default-Route, typ: route, geraete: R-EMPFANG, punkte: 2,
+         ziel: 0.0.0.0/0, next_hop: '172.31.{{ x }}.34', nur_next_hop: true,
+         warum: 'Ein Standort-Router hat nur einen Weg nach außen (zur Zentrale) - eine Default-Route genügt, spezifische Routen wären unnötig.'}
+      - {id: rt_ent_def, titel: R-ENTWICKLUNG Default-Route, typ: route, geraete: R-ENTWICKLUNG, punkte: 2,
+         ziel: 0.0.0.0/0, next_hop: '172.31.{{ x }}.38', nur_next_hop: true,
+         warum: 'Einziger Weg nach außen ist R-ZENTRALE (.38) - Default-Route mit Next-Hop.'}
+      - {id: rt_ver_def, titel: R-VERWALTUNG Default-Route, typ: route, geraete: R-VERWALTUNG, punkte: 2,
+         ziel: 0.0.0.0/0, next_hop: '172.31.{{ x }}.42', nur_next_hop: true,
+         warum: 'Einziger Weg nach außen ist R-ZENTRALE (.42) - Default-Route mit Next-Hop.'}
+      - {id: rt_provider_privat, titel: R-PROVIDER ohne Routen in private Netze, typ: keine_route,
+         geraete: R-PROVIDER, punkte: 2, netze: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16], voraussetzung: if_provider_isp,
+         warum: 'Private Adressen (RFC 1918) werden im Internet nicht geroutet. Ein Provider trägt keine Routen in Kundennetze mit privaten Adressen ein - dafür bräuchte die Firma NAT (Angabe: "R-PROVIDER gehört dem Provider").'}
+
+  # ------------------------------------------------------------------------------------------
+  - id: tests
+    titel: 7. Konnektivität (Ping-Tests)
+    checks:
+      - {id: ping_emp_ent, titel: PC-Empfang -> Laptop-Entwicklung, typ: ping, geraete: PC-Empfang, punkte: 2,
+         ziel: '10.12.{{ x }}.129',
+         warum: 'Funktioniert nur, wenn Adressen, Gateways, Routen in der Zentrale und die Default-Routen der Standorte stimmen (Hin- UND Rückweg).',
+         hinweis: 'Fehlersuche von innen nach außen: eigenes Gateway pingen, dann R-ZENTRALE, dann Ziel-Router.'}
+      - {id: ping_emp_ver, titel: PC-Empfang -> PC-Verwaltung, typ: ping, geraete: PC-Empfang, punkte: 2,
+         ziel: '10.13.{{ x }}.225',
+         warum: 'Prüft den Weg Empfang -> Zentrale -> Verwaltung und zurück.'}
+      - {id: ping_ent_ver, titel: Laptop-Entwicklung -> PC-Verwaltung, typ: ping, geraete: Laptop-Entwicklung, punkte: 2,
+         ziel: '10.13.{{ x }}.225',
+         warum: 'Prüft den Weg Entwicklung -> Zentrale -> Verwaltung und zurück.'}
+      - {id: ping_web_zentrale, titel: Webserver -> R-ZENTRALE (öffentliche Adresse), typ: ping, geraete: Webserver,
+         punkte: 2, ziel: 81.217.64.46,
+         warum: 'Zeigt, dass Provider-Seite und öffentliche Adresse der Zentrale richtig konfiguriert sind (R-PROVIDER kennt beide Netze direkt).'}

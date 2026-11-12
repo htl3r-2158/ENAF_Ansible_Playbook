@@ -1,0 +1,59 @@
+# ENAF Ziel-H6/O4 - Auswertung je Schueler-PC
+#   Schema laden -> Ist-Stand am PC auslesen (Konsole, nur lesend) -> Parameter erkennen
+#   -> Pings -> bewerten -> Feedback im Log (+ optional HTML am PC)
+- name: Verfuegbare Bewertungsschemata suchen
+  ansible.builtin.find:
+    paths: "{{ enaf_eval_dir }}"
+    patterns: "*.yml"
+    recurse: true
+  delegate_to: localhost
+  run_once: true
+  register: enaf_eval_found
+
+- name: Liste der Schemata
+  ansible.builtin.set_fact:
+    enaf_eval_available: >-
+      {{ enaf_eval_found.files | map(attribute='path')
+         | map('regex_replace', '^' ~ (enaf_eval_dir | regex_escape) ~ '/', '')
+         | map('regex_replace', '\.yml$', '') | sort }}
+  run_once: true
+
+- name: Aufgabe muss gewaehlt und vorhanden sein
+  ansible.builtin.assert:
+    that:
+      - topologie is match('^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$')
+      - "'..' not in topologie"
+      - topologie in enaf_eval_available
+    fail_msg: >-
+      Variable 'topologie' ist leer oder hat kein Bewertungsschema ('{{ topologie }}').
+      Verfuegbar: {{ enaf_eval_available | join(', ') }}
+    quiet: true
+  run_once: true
+
+- name: Bewertungsschema und (falls vorhanden) H2-Topologie laden
+  ansible.builtin.set_fact:
+    enaf_eval_rubric: "{{ lookup('ansible.builtin.file', enaf_eval_dir ~ '/' ~ topologie ~ '.yml') | from_yaml }}"
+    enaf_eval_topo: >-
+      {{ (lookup('ansible.builtin.file', enaf_eval_topo_dir ~ '/' ~ topologie ~ '.yml', errors='ignore') or '{}') | from_yaml }}
+  run_once: true
+
+- name: Auszulesende Geraete, show-Befehle und Passwoerter bestimmen
+  ansible.builtin.set_fact:
+    enaf_eval_devices: "{{ enaf_eval_rubric | enaf_eval_devices }}"
+    enaf_eval_commands: "{{ enaf_eval_rubric | enaf_eval_commands }}"
+    enaf_eval_all_passwords: "{{ ((enaf_eval_rubric.zugang | default({})).passwoerter | default([])) + (enaf_eval_passwords | default([])) }}"
+    enaf_eval_project: "{{ enaf_eval_project_name if enaf_eval_project_name | length > 0 else enaf_eval_rubric.name }}"
+  run_once: true
+  no_log: true
+
+- name: Diesen PC auswerten
+  block:
+    - name: Ist-Stand auslesen und bewerten
+      ansible.builtin.include_tasks: pc.yml
+  rescue:
+    - name: Fehler fuer die Klassenuebersicht merken
+      ansible.builtin.set_fact:
+        enaf_eval_error: "{{ ansible_failed_result.msg | default('Fehler beim Auswerten') | regex_replace('^' ~ inventory_hostname ~ ': ', '') }}"
+    - name: PC wurde NICHT ausgewertet
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: NICHT ausgewertet - {{ enaf_eval_error }}"

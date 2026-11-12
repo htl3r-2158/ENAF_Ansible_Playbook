@@ -1,0 +1,32 @@
+---
+# ENAF Ende-zu-Ende-Test: PC fuer die Testdauer wach halten - OHNE die Energieoptionen zu aendern.
+#   Startet am PC einen Hintergrundprozess, der Windows per SetThreadExecutionState meldet, dass das System
+#   benoetigt wird. Der Prozess beendet sich nach e2e_minuten selbst (spaetestens beim Neustart).
+#   Hintergrund: Der UCS-Client geht nach 15 min ohne Benutzereingabe in den Standby - auch mitten in
+#   WinRM-Laeufen (siehe e2e_client_info.yml). Dauerhafte Loesung gehoert in die Client-Vorbereitung (H1).
+- name: "ENAF E2E - PC wach halten"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  vars:
+    e2e_minuten: 90
+  tasks:
+    - name: "Hintergrundprozess starten (endet nach {{ e2e_minuten }} Minuten)"
+      ansible.windows.win_shell: |
+        Add-Type -Namespace EnafE2E -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+        $end = (Get-Date).AddMinutes({{ e2e_minuten | int }})
+        while ((Get-Date) -lt $end) {
+          [void][EnafE2E.Power]::SetThreadExecutionState([uint32]2147483649)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+          Start-Sleep -Seconds 60
+        }
+      async: "{{ (e2e_minuten | int) * 60 + 120 }}"
+      poll: 0
+      register: e2e_wach
+
+    - name: Kontrolle - aktive Energieanforderungen (powercfg /requests)
+      ansible.windows.win_shell: Start-Sleep -Seconds 8; powercfg /requests
+      register: e2e_requests
+      changed_when: false
+
+    - name: Ergebnis
+      ansible.builtin.debug:
+        msg: "{{ e2e_requests.stdout_lines | select | list }}"

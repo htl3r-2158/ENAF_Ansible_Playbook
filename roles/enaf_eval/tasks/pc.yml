@@ -1,0 +1,98 @@
+# ENAF Ziel-H6 - Auswertung eines einzelnen PCs (wird aus main.yml in block/rescue eingebunden)
+- name: "Ist-Stand auslesen: {{ enaf_eval_project }}"
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Get-EnafDeviceState.ps1') }}"
+    parameters:
+      ProjectName: "{{ enaf_eval_project }}"
+      DevicesJson: "{{ enaf_eval_devices | to_json }}"
+      CommandsJson: "{{ enaf_eval_commands | to_json }}"
+      PasswordsJson: "{{ enaf_eval_all_passwords | to_json }}"
+      CollectConfig: true
+      TimeoutSec: "{{ enaf_eval_timeout | int }}"
+      Parallel: "{{ enaf_eval_parallel | int }}"
+      ControllerUrl: "{{ enaf_eval_controller_url }}"
+    depth: "{{ enaf_eval_result_depth }}"   # Standard 2 wuerde Pings/Ports/show-Ausgaben zu Text machen
+  register: enaf_eval_collect
+  no_log: true          # Konfigurationen enthalten Passwort-Hashes
+  when: enaf_eval_test_state | length == 0
+
+- name: PC muss per WinRM erreichbar sein
+  ansible.builtin.fail:
+    msg: PC per WinRM nicht erreichbar (ausgeschaltet, Netzwerk oder WinRM-Dienst pruefen)
+  when: enaf_eval_collect.unreachable | default(false)
+
+- name: Ist-Stand uebernehmen
+  ansible.builtin.set_fact:
+    enaf_eval_state: >-
+      {{ enaf_eval_collect.result if enaf_eval_test_state | length == 0
+         else (lookup('ansible.builtin.file', enaf_eval_test_state) | from_json) }}
+  no_log: true
+
+- name: Auslesen fehlgeschlagen
+  ansible.builtin.fail:
+    msg: "{{ inventory_hostname }}: {{ enaf_eval_state.error }}"
+  when: not enaf_eval_state.ok
+
+- name: Parameter bestimmen (Vorgabe > Erkennung)
+  ansible.builtin.set_fact:
+    enaf_eval_param_result: >-
+      {{ enaf_eval_state | enaf_eval_detect_params(enaf_eval_rubric,
+           (enaf_eval_params | default({})) | combine({'x': katalognummer} if (katalognummer | string | length > 0) else {})) }}
+
+- name: Parameter muessen eindeutig sein
+  ansible.builtin.fail:
+    msg: "{{ inventory_hostname }}: {{ enaf_eval_param_result.errors | join('; ') }}"
+  when: enaf_eval_param_result.errors | length > 0
+
+- name: Schema mit Parametern fuellen
+  ansible.builtin.set_fact:
+    enaf_eval_rendered: "{{ enaf_eval_rubric | enaf_eval_render(enaf_eval_param_result['values']) }}"
+    enaf_eval_ping_jobs: "{{ (enaf_eval_rubric | enaf_eval_render(enaf_eval_param_result['values'])) | enaf_eval_ping_jobs }}"
+
+- name: Ping-Tests am PC ausfuehren
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Get-EnafDeviceState.ps1') }}"
+    parameters:
+      ProjectName: "{{ enaf_eval_project }}"
+      DevicesJson: "{{ enaf_eval_ping_jobs.keys() | list | to_json }}"
+      PingsJson: "{{ enaf_eval_ping_jobs | to_json }}"
+      PasswordsJson: "{{ enaf_eval_all_passwords | to_json }}"
+      CollectConfig: false
+      TimeoutSec: "{{ enaf_eval_timeout | int }}"
+      Parallel: "{{ enaf_eval_parallel | int }}"
+      ControllerUrl: "{{ enaf_eval_controller_url }}"
+    depth: "{{ enaf_eval_result_depth }}"
+  register: enaf_eval_ping
+  no_log: true
+  when:
+    - enaf_eval_pings | bool
+    - enaf_eval_ping_jobs | length > 0
+    - enaf_eval_test_state | length == 0
+
+- name: Ping-Ergebnisse uebernehmen
+  ansible.builtin.set_fact:
+    enaf_eval_state: "{{ enaf_eval_state | enaf_eval_merge_pings(enaf_eval_ping.result | default({})) }}"
+  no_log: true
+  when: enaf_eval_ping is not skipped
+
+- name: Bewerten
+  ansible.builtin.set_fact:
+    enaf_eval_result: >-
+      {{ enaf_eval_state | enaf_evaluate(enaf_eval_rendered, enaf_eval_topo if (enaf_eval_topo.nodes is defined) else none,
+                                         inventory_hostname, enaf_eval_param_result) }}
+
+- name: Ergebnis und Feedback
+  ansible.builtin.debug:
+    msg: "{{ enaf_eval_result | enaf_eval_text(enaf_eval_details | bool, enaf_eval_show_points | bool) }}"
+
+- name: Ordner fuer die Feedback-Seite am Schueler-PC
+  ansible.windows.win_file:
+    path: "{{ enaf_eval_feedback_dir }}"
+    state: directory
+  when: enaf_eval_feedback_pc | bool
+
+- name: Feedback-Seite am Schueler-PC ablegen
+  ansible.windows.win_copy:
+    content: "{{ enaf_eval_result | enaf_eval_html('ENAF Feedback - ' ~ enaf_eval_project, enaf_eval_show_points | bool) }}"
+    dest: '{{ enaf_eval_feedback_dir }}\{{ enaf_eval_project | regex_replace("[^A-Za-z0-9._-]", "_") }}_{{ now(fmt="%Y-%m-%d_%H-%M") }}.html'
+  when: enaf_eval_feedback_pc | bool

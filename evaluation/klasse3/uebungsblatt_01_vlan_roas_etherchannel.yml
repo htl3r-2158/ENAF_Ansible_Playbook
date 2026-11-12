@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
+# ENAF Ziel-H6/O4 - Bewertungsschema "Übungsblatt 01 - VLANs, Router-on-a-Stick & EtherChannel", 3. Klasse
+# Quelle: Uebungsblatt_01_VLAN_RoaS_EtherChannel.gns3 (Theo/Nikola).
+# Zeigt die Check-Typen fuer Klasse 3: show-Ausgaben (VLANs bei VTP nicht in der Running-Config!),
+# Subinterfaces, Trunks, DHCP-Clients (Adresse aus Netz statt fester IP) und Bonus-Kategorien.
+name: Uebungsblatt_01_VLAN_RoaS_EtherChannel
+topologie: klasse3/uebungsblatt_01_vlan_roas_etherchannel
+version: 1
+beschreibung: VLANs, Router-on-a-Stick, DHCP, STP-Root, Bonus VTP und EtherChannel (LACP)
+
+gruppen:
+  switch: [SW0, SW1, SW2]
+  pc: [PC0, PC1, PC2, PC3]
+
+kategorien:
+  - id: vlans
+    titel: VLANs und Ports
+    checks:
+      - id: vlans_vorhanden
+        titel: VLANs 10/20/30/40 mit Namen angelegt
+        typ: ausgabe
+        geraete: '@switch'
+        befehl: show vlan brief
+        muss: ['^10\s+VLAN10\s', '^20\s+VLAN20\s', '^30\s+VLAN30\s', '^40\s+VLAN40\s']
+        erwartet_text: VLAN 10/20/30/40 mit Namen VLAN10..VLAN40
+        punkte: 2
+        warum: >-
+          Ein Switch leitet Frames eines VLANs nur weiter, wenn das VLAN in seiner VLAN-Datenbank existiert -
+          auch dann, wenn er selbst keinen Access-Port in diesem VLAN hat (Transit über Trunks).
+        typische_fehler:
+          - {regex: '^10\s+VLAN0010\s', diagnose: 'VLAN existiert, aber der Name (VLAN10) wurde nicht gesetzt'}
+      - {id: access_pc3, titel: SW0 Gi1/2 Access VLAN 10 (PC3), typ: abschnitt, geraete: SW0,
+         abschnitt: '^interface GigabitEthernet1/2$', muss: ['^switchport access vlan 10$', '^switchport mode access$'],
+         punkte: 1, warum: 'Der PC-Port muss fix im Access-Modus und im richtigen VLAN sein, sonst landet der PC im falschen Netz (DHCP-Adresse aus VLAN 1/falschem Pool).'}
+      - {id: access_pc0, titel: SW0 Gi1/3 Access VLAN 20 (PC0), typ: abschnitt, geraete: SW0,
+         abschnitt: '^interface GigabitEthernet1/3$', muss: ['^switchport access vlan 20$', '^switchport mode access$'],
+         punkte: 1, warum: 'PC0 gehört laut Port-Tabelle in VLAN 20 (Verwaltung).'}
+      - {id: access_pc2, titel: SW1 Gi1/1 Access VLAN 30 (PC2), typ: abschnitt, geraete: SW1,
+         abschnitt: '^interface GigabitEthernet1/1$', muss: ['^switchport access vlan 30$', '^switchport mode access$'],
+         punkte: 1, warum: 'PC2 gehört laut Port-Tabelle in VLAN 30 (Vertrieb).'}
+      - {id: access_pc1, titel: SW2 Gi1/1 Access VLAN 40 (PC1), typ: abschnitt, geraete: SW2,
+         abschnitt: '^interface GigabitEthernet1/1$', muss: ['^switchport access vlan 40$', '^switchport mode access$'],
+         punkte: 1, warum: 'PC1 gehört laut Port-Tabelle in VLAN 40 (Technik).'}
+      - id: trunk_router
+        titel: SW0 Gi0/0 Trunk zum Router, Native 10, kein DTP
+        typ: abschnitt
+        geraete: SW0
+        abschnitt: '^interface GigabitEthernet0/0$'
+        muss: ['^switchport mode trunk$', '^switchport trunk native vlan 10$', '^switchport nonegotiate$']
+        punkte: 2
+        warum: >-
+          Ein Router spricht kein DTP. Das Native VLAN muss auf beiden Seiten gleich sein (Router: encapsulation
+          dot1Q 10 native), sonst landen ungetaggte Frames im falschen VLAN (Native-VLAN-Mismatch).
+      - id: trunks_native
+        titel: Trunks zwischen den Switches mit Native VLAN 10
+        typ: ausgabe
+        geraete: '@switch'
+        befehl: show interfaces trunk
+        muss: ['^\S+\s+\S+\s+802\.1q\s+trunking\s+10\b']
+        darf_nicht: ['^\S+\s+\S+\s+802\.1q\s+trunking\s+1\b']
+        erwartet_text: alle Trunks 802.1q, Native VLAN 10
+        punkte: 2
+        warum: Unterschiedliche Native VLANs an den Enden eines Trunks führen zu VLAN-Hopping und CDP-Warnungen.
+        hinweis: switchport trunk encapsulation dot1q / switchport mode trunk / switchport trunk native vlan 10
+
+  - id: roas
+    titel: Router-on-a-Stick und DHCP (R1)
+    checks:
+      - {id: sub10, titel: Gi0/0.10 native, typ: abschnitt, geraete: R1, abschnitt: '^interface GigabitEthernet0/0\.10$',
+         muss: ['^encapsulation dot1Q 10 native$', '^ip address 192\.168\.1\.1 255\.255\.255\.0$'], punkte: 2,
+         warum: 'VLAN 10 ist das Native VLAN: Der Router muss ungetaggte Frames diesem Subinterface zuordnen ("native").'}
+      - {id: sub20, titel: Gi0/0.20, typ: abschnitt, geraete: R1, abschnitt: '^interface GigabitEthernet0/0\.20$',
+         muss: ['^encapsulation dot1Q 20$', '^ip address 192\.168\.2\.1 255\.255\.255\.0$'], punkte: 2,
+         warum: 'Jedes VLAN braucht ein eigenes Subinterface mit dem passenden 802.1Q-Tag als Gateway.'}
+      - {id: sub30, titel: Gi0/0.30, typ: abschnitt, geraete: R1, abschnitt: '^interface GigabitEthernet0/0\.30$',
+         muss: ['^encapsulation dot1Q 30$', '^ip address 192\.168\.3\.1 255\.255\.255\.0$'], punkte: 2,
+         warum: 'Jedes VLAN braucht ein eigenes Subinterface mit dem passenden 802.1Q-Tag als Gateway.'}
+      - {id: sub40, titel: Gi0/0.40, typ: abschnitt, geraete: R1, abschnitt: '^interface GigabitEthernet0/0\.40$',
+         muss: ['^encapsulation dot1Q 40$', '^ip address 192\.168\.4\.1 255\.255\.255\.0$'], punkte: 2,
+         warum: 'Jedes VLAN braucht ein eigenes Subinterface mit dem passenden 802.1Q-Tag als Gateway.'}
+      - {id: phys_up, titel: Gi0/0 aktiv, typ: interface, geraete: R1, interface: Gi0/0, punkte: 1,
+         warum: 'Subinterfaces funktionieren nur, wenn das physische Interface mit "no shutdown" aktiviert ist.'}
+      - id: dhcp_excl
+        titel: DHCP excluded-address (.1 bis .10)
+        typ: config
+        geraete: R1
+        muss: ['^ip dhcp excluded-address 192\.168\.1\.1 192\.168\.1\.10$', '^ip dhcp excluded-address 192\.168\.2\.1 192\.168\.2\.10$',
+               '^ip dhcp excluded-address 192\.168\.3\.1 192\.168\.3\.10$', '^ip dhcp excluded-address 192\.168\.4\.1 192\.168\.4\.10$']
+        erwartet_text: ip dhcp excluded-address 192.168.X.1 192.168.X.10 für alle 4 VLANs
+        punkte: 2
+        warum: Gateway (.1) und Switch-SVIs (.2-.4) sind statisch vergeben; ohne Ausschluss verteilt der Pool sie doppelt.
+      - id: dhcp_pools
+        titel: DHCP-Pools mit network und default-router
+        typ: config
+        geraete: R1
+        muss: ['^ip dhcp pool ']
+        erwartet_text: 4 Pools (network 192.168.X.0 /24, default-router 192.168.X.1)
+        punkte: 2
+        warum: Ohne Pool samt default-router erhalten PCs zwar eine Adresse, kommen aber nicht aus ihrem VLAN hinaus.
+
+  - id: switches
+    titel: Switch-Management und STP
+    checks:
+      - {id: svi_sw0, titel: SW0 SVI Vlan10, typ: interface, geraete: SW0, interface: Vlan10, ip: 192.168.1.2/24, punkte: 1,
+         warum: 'Management-Adresse laut Plan im Native VLAN 10.'}
+      - {id: svi_sw1, titel: SW1 SVI Vlan10, typ: interface, geraete: SW1, interface: Vlan10, ip: 192.168.1.3/24, punkte: 1,
+         warum: 'Management-Adresse laut Plan im Native VLAN 10.'}
+      - {id: svi_sw2, titel: SW2 SVI Vlan10, typ: interface, geraete: SW2, interface: Vlan10, ip: 192.168.1.4/24, punkte: 1,
+         warum: 'Management-Adresse laut Plan im Native VLAN 10.'}
+      - {id: gw_sw, titel: Default-Gateway der Switches, typ: default_gateway, geraete: '@switch', ip: 192.168.1.1, punkte: 1,
+         warum: 'Ohne Default-Gateway sind die Switches nur aus VLAN 10 erreichbar (Ziel: alle SVIs von jedem PC erreichbar).'}
+      - id: stp_root
+        titel: SW0 ist Root Bridge (Priorität 4096)
+        typ: config
+        geraete: SW0
+        eines_von: ['^spanning-tree vlan \S+ priority 4096$', '^spanning-tree vlan \S+ root primary$']
+        erwartet_text: spanning-tree vlan 10,20,30,40 priority 4096
+        punkte: 2
+        warum: >-
+          Ohne festgelegte Priorität gewinnt der Switch mit der niedrigsten MAC-Adresse - die Root Bridge ist dann
+          zufällig, und Verkehr läuft über ungünstige Wege.
+
+  - id: clients
+    titel: PCs (DHCP) und Erreichbarkeit
+    checks:
+      - {id: pc3_dhcp, titel: PC3 hat DHCP-Adresse aus VLAN 10, typ: vpcs, geraete: PC3, netz: 192.168.1.0/24, ab: 11,
+         gateway: 192.168.1.1, punkte: 2,
+         warum: 'PC3 hängt an einem Access-Port in VLAN 10 und muss vom Pool VLAN 10 eine Adresse ab .11 bekommen.'}
+      - {id: pc0_dhcp, titel: PC0 hat DHCP-Adresse aus VLAN 20, typ: vpcs, geraete: PC0, netz: 192.168.2.0/24, ab: 11,
+         gateway: 192.168.2.1, punkte: 2,
+         warum: 'Eine Adresse aus einem anderen Netz zeigt einen falschen Access-VLAN oder einen falschen Pool.'}
+      - {id: pc2_dhcp, titel: PC2 hat DHCP-Adresse aus VLAN 30, typ: vpcs, geraete: PC2, netz: 192.168.3.0/24, ab: 11,
+         gateway: 192.168.3.1, punkte: 2,
+         warum: 'Kommt keine Adresse an, ist meist ein Trunk falsch (VLAN 30 nicht erlaubt/nicht angelegt).'}
+      - {id: pc1_dhcp, titel: PC1 hat DHCP-Adresse aus VLAN 40, typ: vpcs, geraete: PC1, netz: 192.168.4.0/24, ab: 11,
+         gateway: 192.168.4.1, punkte: 2,
+         warum: 'PC1 hängt an SW2 - DHCP muss über zwei Trunks bis zum Router funktionieren.'}
+      - {id: ping_pc0_sw0, titel: PC0 -> SVI SW0, typ: ping, geraete: PC0, ziel: 192.168.1.2, punkte: 1,
+         warum: 'Inter-VLAN-Routing (VLAN 20 -> 10) über Router-on-a-Stick plus Default-Gateway am Switch.'}
+      - {id: ping_pc1_sw2, titel: PC1 -> SVI SW2, typ: ping, geraete: PC1, ziel: 192.168.1.4, punkte: 1,
+         warum: 'Inter-VLAN-Routing (VLAN 40 -> 10).'}
+      - {id: ping_pc2_sw1, titel: PC2 -> SVI SW1, typ: ping, geraete: PC2, ziel: 192.168.1.3, punkte: 1,
+         warum: 'Inter-VLAN-Routing (VLAN 30 -> 10).'}
+      - {id: ping_pc3_r40, titel: PC3 -> Gateway VLAN 40, typ: ping, geraete: PC3, ziel: 192.168.4.1, punkte: 1,
+         warum: 'Prüft, dass das Native VLAN auf Router und Switches übereinstimmt.'}
+
+  - id: bonus_vtp
+    titel: Bonus A - VTP
+    bonus: true
+    checks:
+      - {id: vtp_server, titel: SW0 VTP-Server Domain HTL3R v2, typ: ausgabe, geraete: SW0, befehl: show vtp status,
+         muss: ['VTP Operating Mode\s*:\s*Server', 'VTP Domain Name\s*:\s*HTL3R', 'VTP version running\s*:\s*2'],
+         punkte: 4, warum: 'Nur der Server darf VLANs anlegen; Domain und Version müssen überall gleich sein.'}
+      - {id: vtp_client, titel: SW1/SW2 VTP-Client, typ: ausgabe, geraete: [SW1, SW2], befehl: show vtp status,
+         muss: ['VTP Operating Mode\s*:\s*Client', 'VTP Domain Name\s*:\s*HTL3R'],
+         punkte: 3, warum: 'Clients übernehmen die VLANs vom Server - nur mit gleicher Domain (und Passwort).'}
+
+  - id: bonus_lacp
+    titel: Bonus B - EtherChannel (LACP)
+    bonus: true
+    checks:
+      - {id: po_sw0, titel: 'SW0 Po1 + Po3 (LACP, in Betrieb)', typ: ausgabe, geraete: SW0, befehl: show etherchannel summary,
+         muss: ['Po1\(SU\)\s+LACP', 'Po3\(SU\)\s+LACP'], punkte: 5,
+         warum: '(SU) = Layer 2 in Betrieb. (SD) bedeutet: Bündel angelegt, aber kein Member aktiv (z. B. Gegenseite passive/passive oder Trunk-Einstellungen ungleich).'}
+      - {id: po_sw1, titel: SW1 Po1 + Po2, typ: ausgabe, geraete: SW1, befehl: show etherchannel summary,
+         muss: ['Po1\(SU\)\s+LACP', 'Po2\(SU\)\s+LACP'], punkte: 5,
+         warum: 'Beide Enden eines Port-Channels brauchen dieselbe Nummer-Zuordnung laut Angabe und LACP active.'}
+      - {id: po_sw2, titel: SW2 Po2 + Po3, typ: ausgabe, geraete: SW2, befehl: show etherchannel summary,
+         muss: ['Po2\(SU\)\s+LACP', 'Po3\(SU\)\s+LACP'], punkte: 5,
+         warum: 'Alle Member eines Bündels müssen identisch konfiguriert sein (Trunk, Native VLAN 10).'}

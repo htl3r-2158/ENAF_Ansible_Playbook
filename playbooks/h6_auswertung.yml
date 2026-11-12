@@ -1,0 +1,33 @@
+---
+# ENAF Ziel-H6/O4 - Schueler-Topologien zentral auswerten und bewerten
+#
+# Semaphore (Template "H6 Auswertung"):
+#   Survey  topologie       (Pflicht, Auswahl)  z. B. klasse1/plf_vorbereitung_novatech
+#           enaf_pcs        (optional)          nur diese PCs, z. B. r076-pc03 oder raum076 (leer = alle)
+#           katalognummer   (optional)          Parameter x vorgeben statt automatisch zu erkennen
+#           enaf_eval_show_points  true/false   false = Selbstkontrolle ohne Punkte/Note
+#           enaf_eval_feedback_pc  true/false   Feedback-Seite am Schueler-PC ablegen
+# CLI:
+#   ansible-playbook -i inventory/windows.yml playbooks/h6_auswertung.yml -e topologie=klasse1/plf_vorbereitung_novatech
+#
+# Ablauf und Bewertungsschema: docs/H6_Auswertung.md, evaluation/README.md
+# Am Schueler-PC wird nur gelesen; auf dem Semaphore-Server wird nichts gespeichert.
+
+- name: "ENAF H6 - Topologien auswerten"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  ignore_unreachable: true      # ausgeschaltete PCs erscheinen in der Klassenuebersicht statt den Lauf abzubrechen
+  roles:
+    - enaf_eval
+
+- name: "ENAF H6 - Klassenuebersicht"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    enaf_eval_hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  tasks:
+    - name: Uebersicht ueber alle PCs
+      ansible.builtin.include_role:
+        name: enaf_eval
+        tasks_from: overview

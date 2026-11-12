@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
+# ENAF Ziel-H6/O4 - Bewertungsschema "Statisches und Default-Routing" (Berlin/Paris), 1. Klasse
+# Quelle: Statisches_Default_Routing_Berlin_Paris.gns3 (Theo/Nikola). Topologie-Datei fuer H2 fehlt noch
+# -> Topologie-Kontrolle wird uebersprungen, bis topologies/klasse1/statisches_default_routing_berlin_paris.yml existiert.
+#
+# Adressregeln der Angabe: Endgeraete = erste gueltige Adresse, Router = letzte gueltige Adresse,
+# Transfernetze /30: der Router naeher am Internet bekommt die letzte, der andere die erste.
+#   Web       145.30.7.40/29    WEB .41, PROVIDER Gi0/0 .46
+#   ISP-Netz  85.12.44.20/30    PROVIDER Gi0/1 .22, R-BERLIN Gi0/0 .21
+#   LAN_BERLIN 10.40.8.96/27    R-BERLIN Gi0/1 .126, PC-BERLIN .97
+#   Transfer  192.168.77.8/30   R-BERLIN Gi0/2 .10, R-PARIS Gi0/0 .9
+#   LAN_PARIS 172.20.48.0/21    R-PARIS Gi0/1 172.20.55.254, PC-PARIS 172.20.48.1
+name: Statisches_Default_Routing_Berlin_Paris
+topologie: klasse1/statisches_default_routing_berlin_paris
+version: 1
+beschreibung: Statisches und Default-Routing zwischen zwei Standorten und einem Provider
+
+gruppen:
+  router: [PROVIDER, R-BERLIN, R-PARIS]
+
+kategorien:
+  - id: interfaces
+    titel: 2. Netzwerkschnittstellen
+    checks:
+      - {id: prov_web, titel: PROVIDER Gi0/0 (Web), typ: interface, geraete: PROVIDER, interface: Gi0/0,
+         ip: 145.30.7.46/29, punkte: 2,
+         warum: 'Router bekommen die letzte gültige Adresse: 145.30.7.40/29 reicht bis .47 (Broadcast), letzte Hostadresse ist .46.'}
+      - {id: prov_isp, titel: PROVIDER Gi0/1 (ISP-Netz), typ: interface, geraete: PROVIDER, interface: Gi0/1,
+         ip: 85.12.44.22/30, punkte: 2,
+         warum: 'Im /30-Transfernetz bekommt der Router näher am Internet (PROVIDER) die letzte Adresse (.22).'}
+      - {id: ber_isp, titel: R-BERLIN Gi0/0 (ISP-Netz), typ: interface, geraete: R-BERLIN, interface: Gi0/0,
+         ip: 85.12.44.21/30, punkte: 2,
+         warum: 'R-BERLIN ist weiter vom Internet entfernt als PROVIDER und bekommt die erste Adresse (.21).'}
+      - {id: ber_lan, titel: R-BERLIN Gi0/1 (LAN_BERLIN), typ: interface, geraete: R-BERLIN, interface: Gi0/1,
+         ip: 10.40.8.126/27, punkte: 2,
+         warum: '10.40.8.96/27 reicht von .96 bis .127; letzte gültige Adresse (Router) ist .126.'}
+      - {id: ber_tr, titel: R-BERLIN Gi0/2 (Transfer), typ: interface, geraete: R-BERLIN, interface: Gi0/2,
+         ip: 192.168.77.10/30, punkte: 2,
+         warum: 'R-BERLIN ist näher am Internet als R-PARIS und bekommt im Transfernetz die letzte Adresse (.10).'}
+      - {id: par_tr, titel: R-PARIS Gi0/0 (Transfer), typ: interface, geraete: R-PARIS, interface: Gi0/0,
+         ip: 192.168.77.9/30, punkte: 2,
+         warum: 'R-PARIS bekommt im Transfernetz 192.168.77.8/30 die erste Adresse (.9).'}
+      - {id: par_lan, titel: R-PARIS Gi0/1 (LAN_PARIS), typ: interface, geraete: R-PARIS, interface: Gi0/1,
+         ip: 172.20.55.254/21, punkte: 2,
+         warum: '172.20.48.0/21 umfasst 172.20.48.0 bis 172.20.55.255 - die letzte gültige Adresse ist 172.20.55.254, nicht 172.20.48.254.'}
+      - {id: web, titel: WEB, typ: vpcs, geraete: WEB, ip: 145.30.7.41/29, gateway: 145.30.7.46, punkte: 2,
+         warum: 'Endgeräte bekommen die erste gültige Adresse (.41); Gateway ist PROVIDER Gi0/0.'}
+      - {id: pc_ber, titel: PC-BERLIN, typ: vpcs, geraete: PC-BERLIN, ip: 10.40.8.97/27, gateway: 10.40.8.126, punkte: 2,
+         warum: 'Erste gültige Adresse in 10.40.8.96/27 ist .97; Gateway = R-BERLIN Gi0/1.'}
+      - {id: pc_par, titel: PC-PARIS, typ: vpcs, geraete: PC-PARIS, ip: 172.20.48.1/21, gateway: 172.20.55.254, punkte: 2,
+         warum: 'Erste gültige Adresse in 172.20.48.0/21 ist 172.20.48.1; Gateway = R-PARIS Gi0/1.'}
+
+  - id: routing
+    titel: 3.-5. Routing
+    checks:
+      - {id: ber_paris, titel: R-BERLIN -> LAN_PARIS, typ: route, geraete: R-BERLIN, ziel: 172.20.48.0/21,
+         next_hop: 192.168.77.9, punkte: 2,
+         warum: 'R-BERLIN kennt LAN_PARIS nicht direkt; der Weg führt über R-PARIS (.9). Maske /21 = 255.255.248.0.'}
+      - {id: ber_def, titel: R-BERLIN Default-Route, typ: route, geraete: R-BERLIN, ziel: 0.0.0.0/0,
+         next_hop: 85.12.44.22, punkte: 2,
+         warum: 'Alles Unbekannte (Internet, Web) geht Richtung PROVIDER (.22).'}
+      - {id: par_def, titel: R-PARIS Default-Route, typ: route, geraete: R-PARIS, ziel: 0.0.0.0/0,
+         next_hop: 192.168.77.10, punkte: 2,
+         warum: 'R-PARIS hat nur einen Ausgang (R-BERLIN) - eine Default-Route reicht, spezifische Routen sind unnötig.'}
+      - {id: prov_ber, titel: PROVIDER -> LAN_BERLIN, typ: route, geraete: PROVIDER, ziel: 10.40.8.96/27,
+         next_hop: 85.12.44.21, punkte: 2,
+         warum: 'Ohne Rückroute kommt die Antwort des Servers WEB nie im LAN an (Angabe Schritt 5).'}
+      - {id: prov_par, titel: PROVIDER -> LAN_PARIS, typ: route, geraete: PROVIDER, ziel: 172.20.48.0/21,
+         next_hop: 85.12.44.21, punkte: 2,
+         warum: 'Auch LAN_PARIS ist für PROVIDER nur über R-BERLIN (.21) erreichbar - nicht direkt über R-PARIS.'}
+
+  - id: tests
+    titel: 6. Tests
+    checks:
+      - {id: ping_ber_par, titel: PC-BERLIN -> PC-PARIS, typ: ping, geraete: PC-BERLIN, ziel: 172.20.48.1, punkte: 2,
+         warum: 'Ziel 1 der Angabe. Braucht Adressen, Gateways und Routen auf beiden Routern (hin und zurück).'}
+      - {id: ping_ber_web, titel: PC-BERLIN -> WEB, typ: ping, geraete: PC-BERLIN, ziel: 145.30.7.41, punkte: 2,
+         warum: 'Ziel 2 der Angabe. Scheitert typischerweise an der fehlenden Rückroute am PROVIDER.'}
+      - {id: ping_par_web, titel: PC-PARIS -> WEB, typ: ping, geraete: PC-PARIS, ziel: 145.30.7.41, punkte: 2,
+         warum: 'Ziel 2 der Angabe für Paris: Default-Route R-PARIS, Default-Route R-BERLIN, Rückroute PROVIDER.'}

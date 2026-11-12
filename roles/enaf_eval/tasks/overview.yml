@@ -1,0 +1,29 @@
+# ENAF Ziel-H6 - Klassenuebersicht (laeuft einmal auf dem Controller, speichert dort NICHTS)
+- name: Ergebnisse aller PCs einsammeln
+  ansible.builtin.set_fact:
+    enaf_eval_all: "{{ query('ansible.builtin.inventory_hostnames', enaf_eval_hosts) | enaf_eval_gather(hostvars) }}"
+
+- name: Klassenuebersicht
+  ansible.builtin.debug:
+    msg: "{{ enaf_eval_all | enaf_eval_overview(enaf_eval_show_points | bool) }}"
+
+- name: Ordner fuer die Klassenuebersicht am Lehrer-PC
+  ansible.windows.win_file:
+    path: "{{ enaf_eval_report_dir }}"
+    state: directory
+  delegate_to: "{{ enaf_eval_report_host or 'localhost' }}"
+  when: enaf_eval_report_host | length > 0
+
+- name: Klassenuebersicht als HTML am Lehrer-PC ablegen (nicht am Server)
+  ansible.windows.win_copy:
+    content: "{{ enaf_eval_all | enaf_eval_html('ENAF Auswertung - ' ~ topologie, enaf_eval_show_points | bool) }}"
+    dest: '{{ enaf_eval_report_dir }}\{{ topologie | regex_replace("[^A-Za-z0-9._-]", "_") }}_{{ now(fmt="%Y-%m-%d_%H-%M") }}.html'
+  delegate_to: "{{ enaf_eval_report_host or 'localhost' }}"
+  when: enaf_eval_report_host | length > 0
+
+- name: Lauf als fehlgeschlagen markieren, wenn PCs nicht ausgewertet werden konnten
+  ansible.builtin.assert:
+    that: enaf_eval_all | selectattr('fehler', 'defined') | list | length == 0
+    fail_msg: "Nicht ausgewertet: {{ enaf_eval_all | selectattr('fehler', 'defined') | map(attribute='host') | join(', ') }}"
+    quiet: true
+  when: enaf_eval_fail_on_error | bool

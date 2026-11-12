@@ -1,0 +1,52 @@
+---
+# ENAF Ziel-H5 - Workflow "Unterricht starten": Lerntopologie auf allen (oder ausgewaehlten) PCs bereitstellen
+#
+#   1. PCs erreichbar? (WinRM)                    -> ausgeschaltete PCs werden gemeldet, der Rest laeuft weiter
+#   2. Topologie pruefen (Rolle gns3topo, check)  -> Datei fehlerfrei, GNS3 + GNS3 VM bereit, Templates da
+#   3. Topologie aufbauen und Geraete starten (Rolle gns3topo, build)
+#
+# Nutzt die H2-Rolle von Henry unveraendert (Modularisierung, Ziel H7) - es wird kein H2-Playbook kopiert.
+# Semaphore-Template "Unterricht starten": Survey topologie (Auswahl), enaf_pcs (optional), gns3topo_if_exists
+- name: "ENAF Workflow 1/3 - PCs erreichbar?"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: WinRM-Verbindung testen
+      ansible.windows.win_ping:
+      register: enaf_wf_ping
+
+    - name: Nicht erreichbare PCs aus dem weiteren Ablauf nehmen
+      ansible.builtin.meta: end_host
+      when: enaf_wf_ping.unreachable | default(false)
+
+- name: "ENAF Workflow 2/3 - Topologie pruefen"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  vars:
+    gns3topo_action: check
+  tasks:
+    - name: Topologie und GNS3 am PC pruefen (aendert nichts)
+      ansible.builtin.include_role:
+        name: gns3topo
+      when: not (enaf_wf_ping.unreachable | default(false))
+
+- name: "ENAF Workflow 3/3 - Topologie aufbauen und Geraete starten"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  vars:
+    gns3topo_action: build
+    gns3topo_start_nodes: "{{ enaf_start_nodes | default(true) }}"
+  tasks:
+    - name: Topologie aufbauen
+      ansible.builtin.include_role:
+        name: gns3topo
+      when: not (enaf_wf_ping.unreachable | default(false))
+
+    - name: Naechster Schritt
+      ansible.builtin.debug:
+        msg:
+          - "Topologie '{{ topologie }}' ist auf {{ inventory_hostname }} bereit."
+          - "Schueler: in GNS3 File > Open project > {{ gns3topo_project_name | default('', true) or topologie }} oeffnen."
+          - "Nach der Bearbeitung: Template 'Abgabe & Auswertung' starten."
+      when: not (enaf_wf_ping.unreachable | default(false))

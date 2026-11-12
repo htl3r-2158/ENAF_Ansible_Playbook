@@ -1,0 +1,148 @@
+# ENAF - automatische Pruefung jedes Branches und Pull Requests (Ziel H7: Qualitaet vor dem Merge nach main)
+name: ENAF CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ansible installieren (gleiche Hauptversion wie im Semaphore-Container)
+        run: |
+          python -m pip install --upgrade pip
+          pip install 'ansible-core>=2.20,<2.21' pywinrm pyyaml jsonschema
+          ansible-galaxy collection install -r collections/requirements.yml
+
+      - name: Unit-Tests (Auswertung H6/O4, Aufgaben-Generator, Semaphore als Code H5)
+        run: python -m unittest discover -s tests/unit -v
+
+      - name: Bewertungsschemata pruefen (JSON-Schema, Regex, Geraete, Musterloesung = 100 %)
+        run: python tools/enaf_aufgabe.py pruefen
+
+      - name: Syntax-Check aller Playbooks
+        run: |
+          for p in playbooks/*.yml; do
+            echo "== $p"
+            ansible-playbook -i inventory/windows.yml --syntax-check "$p"
+          done
+
+      - name: Integrationstest PowerShell-Sammler gegen GNS3/Cisco-Simulator (pwsh)
+        run: python -m unittest discover -s tests/integration -v
+
+      - name: Kompletter Ansible-Lauf H6 mit simulierten PCs
+        env:
+          ENAF_STATE_DIR: ${{ runner.temp }}/enaf_state
+          ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+        run: |
+          python tests/sim/make_state.py "$ENAF_STATE_DIR"
+          ansible-playbook -i tests/sim/inventory.yml playbooks/h6_auswertung.yml \
+            -e topologie=klasse1/plf_vorbereitung_novatech | tee "$RUNNER_TEMP/h6.log"
+          grep -q "pc-loesung .*95/95 .*Sehr gut" "$RUNNER_TEMP/h6.log"
+          grep -q "pc-fehler .*Gut (2)" "$RUNNER_TEMP/h6.log"
+
+      - name: Neue Aufgabe aus Musterloesung (Ansible, simulierter PC) + erzeugtes Schema pruefen
+        env:
+          ENAF_STATE_DIR: ${{ runner.temp }}/enaf_state
+          ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+        run: |
+          OUT="$RUNNER_TEMP/aufgabe" && mkdir -p "$OUT"
+          ansible-playbook -i tests/sim/inventory.yml playbooks/enaf_aufgabe_erfassen.yml -e enaf_pcs=pc-loesung \
+            -e enaf_eval_test_state="$ENAF_STATE_DIR/capture.json" -e enaf_aufgabe_test_ausgabe="$OUT" \
+            -e aufgabe_projekt=PLF_Vorbereitung_NovaTech -e aufgabe_klasse=klasse1 -e aufgabe_name=novatech_auto \
+            -e aufgabe_parameter=x=5 -e aufgabe_muster=172.31.x.,10.11.x.,10.12.x.,10.13.x. | tee "$RUNNER_TEMP/auf.log"
+          grep -q "Selbsttest: OK - Musterloesung ergibt 100 %" "$RUNNER_TEMP/auf.log"
+          ls -l "$OUT"
+          python tools/enaf_aufgabe.py pruefen "$OUT/bewertung.yml"
+          python tools/enaf_aufgabe.py bewerten "$OUT/bewertung.yml" "$ENAF_STATE_DIR/broken.json" | head -5
+
+      - name: Windows-Installer (PowerShell-Syntax)
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem product/windows/*.ps1, roles/enaf_eval/files/*.ps1) {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e)
+            "{0}: {1} Fehler" -f $f.Name, $e.Count; $bad += $e.Count
+          }
+          if ($bad) { exit 1 }
+
+  # Ende-zu-Ende-Test des Linux-Installers auf einem frischen Ubuntu (Docker ist auf dem Runner vorhanden)
+  produkt:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Debian-Paket bauen
+        run: bash product/linux/build-deb.sh
+
+      - name: Docker auf dem Runner (Diagnose)
+        run: |
+          dpkg -l | grep -Ei '^ii +(docker|moby|containerd)' || true
+          docker compose version
+
+      - name: Paket installieren (wie ein Admin an der Schule)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/enaf-server_*_all.deb
+          sudo enaf status
+
+      - name: Zugang zu diesem privaten Repository eintragen (Job-Token, nur Leserechte, laeuft mit dem Job ab)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          sudo sed -i -e "s|^ENAF_REPO_USER=.*|ENAF_REPO_USER=\"x-access-token\"|" \
+                      -e "s|^ENAF_REPO_TOKEN=.*|ENAF_REPO_TOKEN=\"$TOKEN\"|" \
+                      -e "s|^ENAF_REPO_BRANCH=.*|ENAF_REPO_BRANCH=\"$BRANCH\"|" /etc/enaf/enaf.env
+
+      - name: Projekt einrichten (Bootstrap + Template "ENAF Semaphore einrichten")
+        run: sudo enaf setup
+
+      - name: Ergebnis ueber die API pruefen
+        run: |
+          PW=$(sudo sed -n 's/^SEMAPHORE_ADMIN_PASSWORD="\(.*\)"$/\1/p' /etc/enaf/enaf.env)
+          echo "::add-mask::$PW"
+          A=http://127.0.0.1:3000/api
+          curl -fsS -c "$RUNNER_TEMP/c" -H 'Content-Type: application/json' \
+               -d "{\"auth\":\"admin\",\"password\":\"$PW\"}" "$A/auth/login"
+          P=$(curl -fsS -b "$RUNNER_TEMP/c" "$A/projects" | jq '.[] | select(.name=="ENAF") | .id')
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/views" | jq -r '.[].title' | tee "$RUNNER_TEMP/views"
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" | jq -r '.[].name' | sort | tee "$RUNNER_TEMP/tpl"
+          for v in Unterricht Auswertung Konfigurationen Einrichtung Server; do grep -qx "$v" "$RUNNER_TEMP/views"; done
+          for t in "Unterricht starten" "Abgabe & Auswertung" "H6 Auswertung" "H6 Selbstkontrolle (ohne Punkte)" "ENAF Semaphore einrichten"; do
+            grep -qx "$t" "$RUNNER_TEMP/tpl"
+          done
+          curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" \
+            | jq -e '.[] | select(.name=="H6 Auswertung") | .survey_vars[] | select(.name=="topologie") | .values | length >= 3'
+
+      - name: Zweiter Setup-Lauf (muss idempotent sein)
+        run: sudo enaf setup | tee "$RUNNER_TEMP/setup2.log" && ! grep -q "NEU      " "$RUNNER_TEMP/setup2.log"
+
+      - name: Betrieb (Backup, Neustart)
+        run: |
+          sudo enaf backup
+          sudo systemctl restart enaf-server && sleep 5 && sudo enaf status
+
+      - name: Deinstallation
+        run: |
+          sudo apt-get remove -y enaf-server
+          ! docker ps --format '{{.Names}}' | grep -q enaf-semaphore

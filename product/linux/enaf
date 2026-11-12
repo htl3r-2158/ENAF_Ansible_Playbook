@@ -1,0 +1,93 @@
+#!/bin/bash
+# ENAF-Server - Verwaltung (installiert durch das Paket enaf-server)
+#   enaf status | start | stop | restart | setup | passwort | update [VERSION] | backup | logs
+set -euo pipefail
+
+ENV_FILE=/etc/enaf/enaf.env
+DIR=/opt/enaf
+
+need_root() { [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausfuehren: sudo enaf $*" >&2; exit 1; }; }
+load_env() { set -a; . "$ENV_FILE"; set +a; }
+compose() { docker compose --env-file "$ENV_FILE" -f "$DIR/docker-compose.yml" "$@"; }
+port() { echo "${ENAF_PORT:-3000}"; }
+wait_api() {
+  for _ in $(seq 1 90); do
+    curl -fsS "http://127.0.0.1:$(port)/api/ping" >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  echo "Semaphore antwortet nicht auf Port $(port) (Logs: sudo enaf logs)" >&2
+  return 1
+}
+
+usage() {
+  cat <<'TXT'
+ENAF-Server (ENAF-Edition von Semaphore UI)
+
+  sudo enaf status            Dienst, Container und Erreichbarkeit
+  sudo enaf start|stop|restart
+  sudo enaf setup [--repo URL] [--branch NAME] [--user NAME] [--no-run]
+                              Projekt "ENAF" einrichten bzw. aktualisieren (idempotent).
+                              Token fuer ein privates Repository: ENAF_REPO_TOKEN in /etc/enaf/enaf.env
+  sudo enaf passwort          Admin-Passwort anzeigen (nach der ersten Anmeldung aendern!)
+  sudo enaf update [VERSION]  Semaphore-Image aktualisieren (z. B. v2.19.22)
+  sudo enaf backup            Datenbank nach /var/backups/enaf sichern
+  sudo enaf logs              Container-Logs
+TXT
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  status)
+    need_root status; load_env
+    systemctl --no-pager --lines=0 status enaf-server || true
+    compose ps
+    if curl -fsS "http://127.0.0.1:$(port)/api/ping" >/dev/null 2>&1; then
+      echo "OK: Semaphore erreichbar unter http://$(hostname -I | awk '{print $1}'):$(port)"
+    else
+      echo "FEHLER: Semaphore antwortet nicht"; exit 1
+    fi ;;
+  start|stop|restart)
+    need_root "$cmd"; systemctl "$cmd" enaf-server ;;
+  setup)
+    need_root setup; load_env
+    RUN=true
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --repo) ENAF_REPO_URL="$2"; shift 2 ;;
+        --branch) ENAF_REPO_BRANCH="$2"; shift 2 ;;
+        --user) ENAF_REPO_USER="$2"; shift 2 ;;
+        --no-run) RUN=false; shift ;;
+        *) echo "Unbekannte Option: $1" >&2; usage; exit 2 ;;
+      esac
+    done
+    wait_api
+    export ENAF_REPO_URL ENAF_REPO_BRANCH ENAF_REPO_USER ENAF_REPO_TOKEN ENAF_RUN_SETUP="$RUN"
+    # Werte werden nur per Umgebung an den Container gereicht (nicht in der Prozessliste sichtbar)
+    compose exec -T -e ENAF_REPO_URL -e ENAF_REPO_BRANCH -e ENAF_REPO_USER -e ENAF_REPO_TOKEN -e ENAF_RUN_SETUP \
+      -e ANSIBLE_CALLBACK_RESULT_FORMAT=yaml semaphore \
+      ansible-playbook -i localhost, -c local /enaf/bootstrap.yml ;;
+  passwort)
+    need_root passwort; load_env
+    echo "Benutzer: ${SEMAPHORE_ADMIN:-admin}"
+    echo "Passwort: ${SEMAPHORE_ADMIN_PASSWORD}" ;;
+  update)
+    need_root update
+    if [ -n "${1:-}" ]; then
+      case "$1" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Version im Format v2.19.22 angeben" >&2; exit 2 ;; esac
+      sed -i "s/^ENAF_SEMAPHORE_VERSION=.*/ENAF_SEMAPHORE_VERSION=$1/" "$ENV_FILE"
+    fi
+    load_env
+    "$0" backup
+    compose pull && compose up -d && wait_api && echo "Semaphore laeuft mit ${ENAF_SEMAPHORE_VERSION}" ;;
+  backup)
+    need_root backup; load_env
+    mkdir -p /var/backups/enaf && chmod 700 /var/backups/enaf
+    out="/var/backups/enaf/enaf-semaphore_$(date +%Y-%m-%d_%H-%M).tar"
+    docker cp enaf-semaphore:/var/lib/semaphore - > "$out"
+    chmod 600 "$out"
+    echo "Gesichert: $out" ;;
+  logs)
+    need_root logs; compose logs --tail 200 -f semaphore ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac

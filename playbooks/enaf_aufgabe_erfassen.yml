@@ -1,0 +1,31 @@
+---
+# ENAF Ziel-H6/H7 - Neue Aufgabe aus einer Musterloesung erfassen (fuer Lehrende)
+#
+# 1. Lerntopologie in GNS3 bauen und EINMAL selbst loesen, Projekt offen lassen, Geraete gestartet.
+# 2. Semaphore-Template "Neue Aufgabe aus Musterloesung": PC, GNS3-Projekt, Klasse, Aufgabenname angeben.
+# 3. Ergebnis am PC unter C:\ENAF\Aufgaben\<klasse>_<name>\:
+#      topologie.yml (H2), bewertung.yml (H6), loesung.json (Musterloesung, Passwoerter maskiert), LIESMICH.txt
+#    Das Schema wird automatisch gegen die Musterloesung getestet (muss 100 % ergeben).
+#
+# Optional: aufgabe_parameter "x=5" + aufgabe_muster "172.31.x.,10.11.x." -> Katalognummer als Parameter
+#           aufgabe_passwoerter "cisco,class" (Uebungspasswoerter der Angabe, falls die Konsole geschuetzt ist)
+# CLI: ansible-playbook -i inventory/windows.yml playbooks/enaf_aufgabe_erfassen.yml -l win-client \
+#        -e aufgabe_projekt=MeinProjekt -e aufgabe_klasse=klasse2 -e aufgabe_name=vlan_grundlagen
+- name: "ENAF - Neue Aufgabe aus Musterloesung"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  serial: 1
+  vars:
+    enaf_aufgabe_ablage: 'C:\ENAF\Aufgaben'
+  tasks:
+    - name: Nur ein PC
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: "Bitte genau einen PC waehlen (enaf_pcs), auf dem die Musterloesung offen ist."
+        quiet: true
+      run_once: true
+
+    - name: Musterloesung erfassen
+      ansible.builtin.include_role:
+        name: enaf_eval
+        tasks_from: erfassen

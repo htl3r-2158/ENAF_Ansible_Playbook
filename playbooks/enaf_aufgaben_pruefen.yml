@@ -1,0 +1,30 @@
+---
+# ENAF Ziel-H7 - Alle Bewertungsschemata im Repository pruefen (fuer Lehrende nach dem Hochladen einer Aufgabe)
+#   Schema (schemas/enaf-bewertung.schema.json), Regex, Geraetenamen gegen die Topologie, show-Befehle,
+#   und - falls <aufgabe>.loesung.json vorhanden - ob die Musterloesung 100 % ergibt.
+# Laeuft im Semaphore-Container (localhost), aendert nichts. CLI: python3 tools/enaf_aufgabe.py pruefen
+- name: "ENAF - Aufgaben pruefen"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Bewertungsschemata pruefen
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/../tools/enaf_aufgabe.py", pruefen]
+      environment:
+        PYTHONIOENCODING: utf-8
+      register: enaf_pruefen
+      changed_when: false
+      failed_when: false
+
+    - name: Ergebnis
+      ansible.builtin.debug:
+        msg: "{{ enaf_pruefen.stdout_lines + enaf_pruefen.stderr_lines }}"
+
+    - name: Alle Schemata muessen fehlerfrei sein
+      ansible.builtin.assert:
+        that: enaf_pruefen.rc == 0
+        fail_msg: Mindestens ein Bewertungsschema hat Fehler (siehe "Ergebnis").
+        quiet: true

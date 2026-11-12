@@ -1,0 +1,21 @@
+---
+# ENAF Ziel-H5/H7 - Semaphore-Projekt als Code anwenden (semaphore/enaf_projekt.yml)
+#
+# Legt Reiter (Views) und die ENAF-Templates samt Auswahllisten an bzw. aktualisiert sie ueber die API.
+# Standard ist eine VORSCHAU; erst mit enaf_semaphore_apply=true wird geaendert. Laeuft lokal im
+# Semaphore-Container gegen die eigene API (http://127.0.0.1:3000), am Server wird nichts installiert.
+#
+# Einmalig vorbereiten (Semaphore-Oberflaeche):
+#   1. Benutzer-Menue > API Tokens > Token erzeugen
+#   2. Variable Group "ENAF Semaphore API" mit Secret semaphore_api_token = <Token>
+#   3. Template "ENAF Semaphore einrichten" (dieses Playbook, Inventory egal, Variable Group von oben)
+#      -> danach pflegt sich dieses Template selbst ueber semaphore/enaf_projekt.yml
+#
+# Feature-Branch testen (Kopien mit Praefix, eigenes Repository, Team-Templates bleiben unberuehrt):
+#   -e enaf_semaphore_name_prefix="TEST · " -e enaf_semaphore_view_prefix="TEST " -e enaf_semaphore_repository="ENAF Test-Branch"
+- name: "ENAF - Semaphore-Projekt einrichten"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - enaf_semaphore

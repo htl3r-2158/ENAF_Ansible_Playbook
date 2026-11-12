@@ -1,0 +1,46 @@
+! ===== R-ZENTRALE =====
+enable
+configure terminal
+hostname R-ZENTRALE
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description V-ISP zu R-PROVIDER
+ ip address 81.217.64.46 255.255.255.240
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description V-EMP zu R-EMPFANG
+ ip address 172.31.20.34 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ description V-ENT zu R-ENTWICKLUNG
+ ip address 172.31.20.38 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/3
+ description V-VER zu R-VERWALTUNG
+ ip address 172.31.20.42 255.255.255.252
+ no shutdown
+ exit
+! Statische Routen in die drei Abteilungs-LANs
+ip route 10.11.20.0 255.255.255.192 172.31.20.33
+ip route 10.12.20.128 255.255.255.128 172.31.20.37
+ip route 10.13.20.224 255.255.255.224 172.31.20.41
+! Default-Route zum Provider
+ip route 0.0.0.0 0.0.0.0 81.217.64.33
+!
+end
+write memory

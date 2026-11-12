@@ -11,10 +11,18 @@
 #   ENTWICKLUNG 10.12.x.128/25  Router .254,    Switch .253,      PC .129
 #   VERWALTUNG  10.13.x.224/27  Router .254,    Switch .253,      PC .225
 #   INTERNET    9.9.9.0/24      R-PROVIDER Gi0/1 .254, DNS .9, Web .80
+#
+# Musterloesungen (Befehle je Geraet, x = 1..40 und Vorlage x-x): musterloesungen/plf_vorbereitung_novatech/
+# Abgeglichen am 12.11.2026: alle 40 ergeben 100 % (tests/unit/test_musterloesungen.py).
 name: PLF_Vorbereitung_NovaTech
 topologie: klasse1/plf_vorbereitung_novatech
-version: 1
+version: 2
 beschreibung: PLF-Vorbereitung NovaTech - Grundkonfiguration, Adressierung, statisches Routing
+
+# Uebungspasswoerter laut Musterloesung (Konsole/VTY: cisco, enable secret: class) - damit die Auswertung
+# geschuetzte Geraete auslesen kann. Nur Uebungspasswoerter, keine echten.
+zugang:
+  passwoerter: [cisco, class]
 
 # Parameter werden in alle Texte mit {{ x }} eingesetzt.
 # Reihenfolge: Vorgabe beim Start (Survey / Inventory) > automatische Erkennung > Fehler

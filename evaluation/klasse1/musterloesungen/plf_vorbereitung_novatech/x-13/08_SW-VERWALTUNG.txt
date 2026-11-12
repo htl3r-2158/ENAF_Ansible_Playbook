@@ -1,0 +1,25 @@
+! ===== SW-VERWALTUNG =====
+enable
+configure terminal
+hostname SW-VERWALTUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 15
+ password cisco
+ login
+ exit
+!
+interface vlan 1
+ ip address 10.13.13.253 255.255.255.224
+ no shutdown
+ exit
+ip default-gateway 10.13.13.254
+!
+end
+write memory

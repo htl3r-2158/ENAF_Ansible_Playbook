@@ -1,0 +1,25 @@
+! ===== SW-EMPFANG =====
+enable
+configure terminal
+hostname SW-EMPFANG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 15
+ password cisco
+ login
+ exit
+!
+interface vlan 1
+ ip address 10.11.3.61 255.255.255.192
+ no shutdown
+ exit
+ip default-gateway 10.11.3.62
+!
+end
+write memory

@@ -1,0 +1,31 @@
+! ===== R-PROVIDER =====
+enable
+configure terminal
+hostname R-PROVIDER
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description V-ISP zu R-ZENTRALE
+ ip address 81.217.64.33 255.255.255.240
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description Internet-LAN (DNS, Web)
+ ip address 9.9.9.254 255.255.255.0
+ no shutdown
+ exit
+! Keine Routen in die privaten Netze (laut Angabe)
+!
+end
+write memory

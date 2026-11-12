@@ -99,7 +99,7 @@ def _vpcs_hosts(state):
 
 
 def enaf_aufgabe_ping_jobs(state, max_pings=40):
-    state = _py(state)
+    state = _core().check_state(_py(state) or {})
     hosts = _vpcs_hosts(state)
     jobs, count = OrderedDict(), 0
     for src, v in hosts.items():
@@ -463,6 +463,7 @@ def _parametrize(obj, param):
 def enaf_aufgabe_bewertung(state, topo=None, optionen=None):
     state, topo, optionen = _py(state), _py(topo), _py(optionen)
     E = _core()
+    E.check_state(state or {})
     opt = dict(optionen or {})
     punkte = dict({'grund': 0.5, 'schnittstellen': 1, 'switching': 1, 'routing': 1, 'dienste': 1, 'endgeraete': 1,
                    'tests': 1}, **(opt.get('punkte') or {}))

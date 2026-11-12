@@ -26,6 +26,7 @@ enaf_eval_details: true          # Feedback je Fehler im Log
 enaf_eval_show_points: true      # false = Selbstkontrolle ohne Punkte/Note
 enaf_eval_timeout: 90            # Sekunden pro Geraet bis zum Prompt (IOSv bootet langsam)
 enaf_eval_parallel: 6            # Geraete gleichzeitig pro PC
+enaf_eval_result_depth: 10       # win_powershell-Rueckgabetiefe (Standard 2 macht Pings/Ports zu Text)
 
 # Bericht als HTML-Dokument - NIE auf dem Semaphore-Server, nur auf Windows-PCs:
 enaf_eval_feedback_pc: false                     # Feedback-Seite am jeweiligen Schueler-PC ablegen

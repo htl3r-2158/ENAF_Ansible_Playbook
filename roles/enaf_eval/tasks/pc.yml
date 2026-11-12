@@ -11,6 +11,7 @@
       TimeoutSec: "{{ enaf_eval_timeout | int }}"
       Parallel: "{{ enaf_eval_parallel | int }}"
       ControllerUrl: "{{ enaf_eval_controller_url }}"
+    depth: "{{ enaf_eval_result_depth }}"   # Standard 2 wuerde Pings/Ports/show-Ausgaben zu Text machen
   register: enaf_eval_collect
   no_log: true          # Konfigurationen enthalten Passwort-Hashes
   when: enaf_eval_test_state | length == 0
@@ -60,6 +61,7 @@
       TimeoutSec: "{{ enaf_eval_timeout | int }}"
       Parallel: "{{ enaf_eval_parallel | int }}"
       ControllerUrl: "{{ enaf_eval_controller_url }}"
+    depth: "{{ enaf_eval_result_depth }}"
   register: enaf_eval_ping
   no_log: true
   when:

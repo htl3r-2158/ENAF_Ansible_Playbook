@@ -294,6 +294,36 @@ def enaf_eval_devices(rubric):
     return devs
 
 
+def check_state(state):
+    """Ist-Stand vom PC auf Struktur pruefen, bevor bewertet wird.
+    Kommen verschachtelte Werte als Text an (win_powershell mit zu kleinem 'depth' macht aus Tabellen
+    'System.Collections.Hashtable'), wuerde sonst still falsch oder gar nicht bewertet."""
+    if not isinstance(state, dict):
+        raise ValueError('Ist-Stand vom PC fehlt oder ist kein Objekt (%s)' % type(state).__name__)
+    bad = []
+    for name, dev in (state.get('devices') or {}).items():
+        if not isinstance(dev, dict):
+            bad.append('devices.%s' % name)
+            continue
+        for key in ('pings', 'outputs'):
+            if dev.get(key) is not None and not isinstance(dev[key], dict):
+                bad.append('devices.%s.%s' % (name, key))
+        pings = dev.get('pings')
+        if isinstance(pings, dict):
+            bad += ['devices.%s.pings.%s' % (name, t) for t, r in pings.items() if not isinstance(r, dict)]
+    for key, sub in (('nodes', 'ports'), ('links', 'nodes')):
+        for i, item in enumerate(state.get(key) or []):
+            inner = item.get(sub) if isinstance(item, dict) else None
+            if not isinstance(item, dict) or (inner is not None and not (
+                    isinstance(inner, list) and all(isinstance(x, dict) for x in inner))):
+                bad.append('%s[%d].%s' % (key, i, sub))
+    if bad:
+        raise ValueError('Ist-Stand vom PC unvollstaendig: %s%s kam als Text statt als Struktur an - '
+                         'win_powershell braucht depth >= 6 (enaf_eval_result_depth)'
+                         % (', '.join(bad[:4]), ' ...' if len(bad) > 4 else ''))
+    return state
+
+
 def _device_text(dev_state):
     if not dev_state:
         return ''
@@ -306,7 +336,7 @@ def enaf_eval_detect_params(state, rubric, overrides=None):
     """Parameter (z.B. x = Katalognummer) bestimmen: Override > automatische Erkennung > Default."""
     overrides = overrides or {}
     groups = rubric.get('gruppen', {}) or {}
-    devices = (state or {}).get('devices', {}) or {}
+    devices = check_state(state or {}).get('devices', {}) or {}
     values, info, errors = {}, [], []
     for name, spec in (rubric.get('parameter', {}) or {}).items():
         spec = spec or {}
@@ -840,7 +870,7 @@ def _grade(percent, scale):
 
 
 def enaf_evaluate(state, rubric, topo=None, host='', params=None):
-    state = state or {}
+    state = check_state(state or {})
     groups = rubric.get('gruppen', {}) or {}
     devices = state.get('devices', {}) or {}
     cache = {}

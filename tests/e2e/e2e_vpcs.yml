@@ -25,6 +25,7 @@
         parameters:
           ProjectName: "{{ e2e_projekt }}"
           CommandsJson: "{{ e2e_vpcs[e2e_variante] | to_json }}"
+        depth: 10
       register: e2e_vpcs_result
 
     - name: Ergebnis

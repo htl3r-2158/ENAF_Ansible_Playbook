@@ -10,6 +10,7 @@
   tasks:
     - name: Energieoptionen und Ereignisse lesen
       ansible.windows.win_powershell:
+        depth: 10
         parameters:
           Hours: "{{ e2e_stunden | int }}"
         script: |

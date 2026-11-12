@@ -34,9 +34,16 @@ def _norm_survey(svars):
     return out
 
 
+SURVEY_KEYS = ('name', 'titel', 'beschreibung', 'typ', 'werte', 'pflicht', 'standard')
+
+
 def _survey(spec, enums, errors, tpl_name):
     out = []
     for s in spec or []:
+        unknown = [str(k) for k in s if k not in SURVEY_KEYS]
+        if unknown:   # typisch: Komma in einem ungequoteten Titel {titel: a, b} -> "b" wird zum Schluessel
+            errors.append('%s: Eingabefeld %s hat unbekannte Angaben %s - Text mit Komma in "..." setzen'
+                          % (tpl_name, s.get('name'), unknown))
         typ = s.get('typ', '')
         values = s.get('werte') or []
         if isinstance(values, str) and values.startswith('@'):

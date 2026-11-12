@@ -96,6 +96,16 @@ class TestPlan(unittest.TestCase):
         plan = S.enaf_sem_plan(cfg, current(), enums(), OPT)
         self.assertTrue(any('gibt-es-nicht' in e for e in plan['errors']))
 
+    def test_project_config_has_no_broken_survey_fields(self):
+        plan = S.enaf_sem_plan(CONFIG, current(), enums(), dict(OPT, views_pending=True))
+        self.assertFalse([e for e in plan['errors'] if 'unbekannte Angaben' in e])
+
+    def test_comma_in_unquoted_title_is_reported(self):
+        cfg = copy.deepcopy(CONFIG)
+        cfg['templates'][0]['survey'] = yaml.safe_load('[{name: p, titel: Projekt (offen, gestartet), pflicht: true}]')
+        plan = S.enaf_sem_plan(cfg, current(), enums(), dict(OPT, views_pending=True))
+        self.assertTrue(any('unbekannte Angaben' in e and 'gestartet)' in e for e in plan['errors']))
+
     def test_test_prefix_uses_test_repository(self):
         cur = current(views=['TEST ' + v for v in CONFIG['ansichten']])
         opt = dict(OPT, name_prefix='TEST · ', view_prefix='TEST ', repository='ENAF Test-Branch')

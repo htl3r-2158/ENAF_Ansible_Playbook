@@ -90,7 +90,7 @@ templates:
       (Selbsttest: Musterloesung = 100 %). Ablage am PC unter C:\ENAF\Aufgaben, Anleitung in LIESMICH.txt.
     survey:
       - {name: enaf_pcs, titel: PC mit der gelösten Topologie, pflicht: true, beschreibung: "Inventory-Name, z. B. win-client"}
-      - {name: aufgabe_projekt, titel: GNS3-Projekt (geöffnet, Geräte gestartet), pflicht: true}
+      - {name: aufgabe_projekt, titel: "GNS3-Projekt (geöffnet, Geräte gestartet)", pflicht: true}
       - name: aufgabe_klasse
         titel: Klasse
         typ: enum

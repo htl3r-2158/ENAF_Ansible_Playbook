@@ -28,6 +28,11 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
   gilt gerätegenau; NovaTech-Schema und Generator angepasst.
 - Survey-Titel mit Komma wurde abgeschnitten; der Semaphore-Planer meldet so etwas jetzt als Fehler.
 - Klassenübersicht im Modus Selbstkontrolle ohne „Punkte/Note“-Kopf.
+- „x konnte nicht erkannt werden“ nennt jetzt nicht gestartete/nicht auslesbare Geräte.
+
+### Durchlauf mit den Team-Skripten (12.11.2026)
+- `tests/durchlauf/`: Musterlösung und unvollständiger Schülerstand (NovaTech, x = 12) als `.cfg`/`.vpc`,
+  eingespielt mit H4, gesichert mit H3, ausgewertet mit H6: 58,5/95 bzw. 95/95. VPCS-Testskript mit Wiederholung.
 
 ### Dokumentation
 - `docs/H5-H7_Arbeitsprotokoll.md`, `docs/H7_Semaphore_Fork_Analyse.md`, `docs/H5_H6_H7_Anleitung.md`,

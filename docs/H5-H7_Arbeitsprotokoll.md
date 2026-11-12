@@ -322,3 +322,19 @@ Sammler mit Projektdatei und `show`-Befehlen für alle IOS-Geräte, VPCS-DHCP-Er
 - **Nicht angelegt:** „ENAF Semaphore einrichten“ – braucht ein API-Token in der Variable Group „ENAF Semaphore API“,
   das ein Admin erzeugen muss.
 - Smoke-Test mit dem Produktiv-Template „Aufgaben prüfen“ auf `main`: 3 Schemata, 0 Fehler (Task #73).
+
+## 10. Durchlauf mit den Team-Skripten (12.11.2026, 11:20–11:50 UTC)
+Auftrag: eine Topologie mit den Skripten der Kollegen komplett durchspielen, Musterlösung und unvollständigen Stand
+als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`).
+- **Entscheidung GNS3-VM:** Henrys H1-Deploy stellt GNS3 fest auf die lokale VMware-GNS3-VM um (`engine: vmware`),
+  v6 im Labormodus entfernt zusätzlich fremde Remote-Server. Am UCS-Client läuft aber die Remote-GNS3-VM am Blade.
+  Rückfrage → Laurin: Remote-VM behalten. Deshalb H1 nur als Prüfung, „GNS3-VM verbunden“ über Henrys H2-Check.
+- **Dateiformat:** `.cfg` im Format der H3-Sicherung unter `<root>/<pc>/<projekt>/<version>/`, damit Mattias' H4
+  sie ohne Änderung lädt (nur `enaf_backup_root` per Extra-Variable). Banner mit `#`, weil H4 `^C`-Banner überspringt.
+  Endgeräte als `.vpc` (H4 kann kein VPCS). Ein Generator erzeugt beide Stände reproduzierbar; ein Unit-Test
+  bewertet sie vorab ohne Geräte (Vorhersage 58/95 bzw. 95/95).
+- **Reihenfolge:** erst der unvollständige Stand auf frische Geräte, dann die Musterlösung darüber (H4 arbeitet im
+  Merge-Modus – eine unvollständige Datei könnte eine fertige Konfiguration nicht „zurückbauen“).
+- **Ergebnis:** Schülerstand 58,5/95 → Genügend (4), Musterlösung 95/95 → Sehr gut (1), jeweils x = 12 automatisch.
+- **Gefunden und behoben:** VPCS verschlucken Eingaben direkt nach dem Start (Skript wiederholt jetzt); die Meldung
+  „x nicht erkannt“ nennt jetzt gestoppte Geräte (fremder Lauf #74). An Mattias: H4-Kontrolle direkt nach dem Booten.

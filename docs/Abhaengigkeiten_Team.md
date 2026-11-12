@@ -24,6 +24,11 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
    (`tests/e2e/e2e_wachhalten.yml`).
 6. **Zeitzone des UCS-Clients** ist UTC−8 (Pacific) statt Mitteleuropa – Zeitstempel am PC liegen 9 h daneben.
    Vorschlag für H1: `Set-TimeZone -Id 'W. Europe Standard Time'`.
+7. **H1-Deploy und Remote-GNS3-VM:** `h1_deploy_gns3vm_v4/v6` setzen in GNS3 fest `engine: vmware` (lokale VM);
+   v6 im Labormodus entfernt außerdem fremde Remote-Server. Am UCS-Client läuft GNS3 aber mit der Remote-GNS3-VM am
+   Blade (192.168.10.181) – ein H1-Lauf würde diese Einstellung überschreiben. Vorschlag: Modus „remote“ (nur
+   prüfen/verbinden, nichts umstellen) oder ein Hinweis im Template. Im Durchlauf habe ich H1 deshalb nur als
+   Prüfung genutzt (Entscheidung Laurin).
 
 ## Mattias (H3/H4)
 1. **Doppelter Konsolen-Code**: Die Telnet-Logik aus `gns3_config_backup.yml` steckt in ähnlicher Form in
@@ -44,6 +49,9 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
 5. Klein: Eine Sicherungsdatei ohne `Current configuration` wird als „keine Sicherung“ gemeldet, obwohl sie
    existiert (passiert bei handgeschriebenen Musterlösungen). Eine eigene Meldung „Datei hat kein
    show-running-config-Format“ würde die Fehlersuche abkürzen.
+6. **H4-Kontrolle direkt nach dem Booten** (Durchlauf `tests/durchlauf`, Semaphore-Task #81): Beim ersten Router
+   (gerade gebootet) konnte H4 `show running-config` nicht vollständig zurücklesen → „ABWEICHUNG“, Hostname leer,
+   obwohl alle Befehle angekommen waren. Vorschlag: Kontrolle einmal wiederholen, wenn das Rücklesen unvollständig ist.
 
 ## Theo und Nikola (H8a/b/c, O5)
 1. **Bewertungsschemata**: Format und drei Beispiele liegen unter `evaluation/` (`evaluation/README.md`).

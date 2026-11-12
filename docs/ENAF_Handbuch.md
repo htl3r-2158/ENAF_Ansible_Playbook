@@ -245,6 +245,9 @@ Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü
   (braucht PowerShell). Simulator allein: `python tests/sim/gns3_sim.py --scenario broken --password cisco`.
 - **Ende-zu-Ende am echten Client**: `tests/e2e/README.md`. Ergebnisse: `docs/Testmatrix.md` (Teil E, 12.11.2026:
   Musterlösung 95/95, Fehlerfall 81,5/95 mit allen Diagnosen, unkonfiguriert 0/95, Aufgabe erfassen mit Selbsttest 100 %).
+- **Durchlauf mit den Team-Skripten** (H1-Prüfung → H2 → H4 Schülerstand → H3 → H6 → H4 Musterlösung → H6):
+  `tests/durchlauf/README.md` – mit Beispiel-Dateien, wie eine Musterlösung als `.cfg` aussieht, die H4 einspielt
+  (Ergebnis 12.11.2026: Schülerstand 58,5/95, Musterlösung 95/95).
 - **Konsolen-Passwörter im Test**: Die Auswertung braucht die Übungspasswörter (`zugang.passwoerter` im Schema oder
   Secret `enaf_eval_passwords`). Die NovaTech-Angabe nennt keine – im Test wurde `cisco` als Extra-Variable übergeben.
 

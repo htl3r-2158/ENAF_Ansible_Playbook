@@ -190,3 +190,20 @@ stehen in `docs/Abhaengigkeiten_Team.md` (Standby/Zeitzone am Client, H4 und Ban
   Ursache offen. Die Diagnose dieses Fehlers ist mit Testdaten abgedeckt (A09).
 - Nur ein echter Client (UCS); mehrere PCs gleichzeitig nur mit simulierten PCs (A13).
 - Lasttest mit vielen PCs gleichzeitig (Antrag: Nicht-Ziel N6). Parallelität je PC: 6 Geräte gleichzeitig.
+
+## J. Durchlauf mit den Team-Skripten (NovaTech, x = 12)
+
+Ablauf, Dateien und Details: `tests/durchlauf/README.md`. Projekt `ENAF_Durchlauf_NovaTech`, Konfigurationen als
+`.cfg` (Router/Switches, Format der H3-Sicherung) und `.vpc` (Endgeräte) unter `tests/durchlauf/win-client/…`.
+
+| ID | Schritt (Skript, Ziel) | Erwartet | Ergebnis | Semaphore-Task |
+|---|---|---|---|---|
+| J1 | Verbinden (`win_test.yml`) und Client prüfen (H1 `h1_check_client.yml`) | ok | OK: alle Punkte OK (Admin, VMware, GNS3, User, RAM, CPU, VT-x) | #76, #77 |
+| J2 | GNS3-VM verbunden? (H2-Check) | Remote-GNS3-VM grün | OK: „Server 'vm' verbunden (192.168.10.181)“, Vorlagen vorhanden | #79 |
+| J3 | Topologie aufbauen + starten (H2) | 14 Geräte, 13 Kabel | OK (13 s) | #80 |
+| J4 | Schülerstand einspielen (H4, `unvollstaendig`) + VPCS | 6 Geräte + 4 PCs, 2 Geräte + 1 PC unbearbeitet | OK (H4-Kontrolle: Banner-Zeile und beim frisch gebooteten R-PROVIDER unvollständiges Rücklesen gemeldet); VPCS im 2. Lauf (1. Lauf: PCs gerade gestartet → Wiederholung eingebaut) | #81, #82, #83 |
+| J5 | Abgabe sichern (H3) | 8/8 | OK: Server + Kopie am PC | #84 |
+| J6 | Auswertung Schülerstand (H6) | ≈ 58/95, Lücken mit Diagnose | OK: **58,5/95 → Genügend (4)**, x = 12 automatisch; Abweichung +0,5 zur Vorhersage erklärt (IOSv-Werkseinstellung) | #85 |
+| J7 | Musterlösung einspielen (H4, `musterloesung`) + VPCS | 8 Geräte + 5 PCs | OK (H4-Kontrolle meldet nur die Banner-Zeile) | #86, #87 |
+| J8 | Auswertung Musterlösung (H6) | 95/95 | OK: **95/95 → Sehr gut (1)**, x = 12 automatisch (15/15) | #88 |
+| J9 | Vorab-Prüfung der Dateien ohne Geräte | Musterlösung 100 %, Schülerstand mit genau den Lücken | OK | `test_durchlauf.py` |

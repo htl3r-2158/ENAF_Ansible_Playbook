@@ -1,6 +1,8 @@
 ---
 # ENAF Ende-zu-Ende-Test: Endgeraete (VPCS) der NovaTech-Topologie konfigurieren - NUR fuer Tests!
-#   e2e_variante: loesung (Musterloesung) | fehler (typischer Schuelerfehler: Laptop-Entwicklung .1 statt .129)
+#   e2e_variante: loesung (Musterloesung) | fehler (typischer Schuelerfehler: Laptop-Entwicklung .1/24 statt .129/25)
+#   VPCS nimmt nur Eingaben an, bei denen das Gateway im eigenen Netz liegt - ".1/25 mit Gateway .254" lehnt es ab
+#   (gefunden im E2E-Test, Semaphore-Task #65/#66). Das Skript kontrolliert deshalb danach mit "show ip".
 #   e2e_projekt:  GNS3-Projektname (Standard ENAF_E2E_NovaTech), e2e_x: Katalognummer (Standard 5)
 - name: "ENAF E2E - VPCS konfigurieren"
   hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
@@ -17,7 +19,7 @@
         DNS-Server: ["ip 9.9.9.9/24 9.9.9.254", "save"]
         Webserver: ["ip 9.9.9.80/24 9.9.9.254", "save"]
       fehler:
-        Laptop-Entwicklung: ["ip 10.12.{{ e2e_x }}.1/25 10.12.{{ e2e_x }}.254", "save"]
+        Laptop-Entwicklung: ["ip 10.12.{{ e2e_x }}.1/24 10.12.{{ e2e_x }}.254", "save"]
   tasks:
     - name: "VPCS konfigurieren ({{ e2e_variante }})"
       ansible.windows.win_powershell:

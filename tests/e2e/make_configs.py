@@ -158,7 +158,7 @@ VPCS_LOESUNG = {
     'DNS-Server': ['ip 9.9.9.9/24 9.9.9.254', 'save'],
     'Webserver': ['ip 9.9.9.80/24 9.9.9.254', 'save'],
 }
-VPCS_FEHLER = {'Laptop-Entwicklung': ['ip 10.12.{x}.1/25 10.12.{x}.254', 'save']}
+VPCS_FEHLER = {'Laptop-Entwicklung': ['ip 10.12.{x}.1/24 10.12.{x}.254', 'save']}   # .1/25 + GW .254 lehnt VPCS ab
 
 
 def main():

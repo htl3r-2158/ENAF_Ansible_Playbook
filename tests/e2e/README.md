@@ -36,9 +36,14 @@ Schema oder Secret `enaf_eval_passwords` in der Variable Group).
 
 ## Dateien
 - `make_configs.py` → `loesung/novatech_x5/ENAF_E2E_NovaTech/{latest,fehler,banner}/*.cfg` – Format einer
-  H3-Sicherung (`show running-config` mit Kopfzeile, `enable secret 5`, `password 7`, Banner mit `^C`), damit H4 die
-  Dateien annimmt und die H4-Kontrolle ohne Abweichung durchläuft. H4 überspringt Banner im `^C`-Format; die Version
-  `banner` zieht es mit `#`-Trennzeichen nach (die H4-Kontrolle meldet diese Zeile als Abweichung).
+  H3-Sicherung (`show running-config` mit Kopfzeile, `password 7`, Banner mit `^C`), damit H4 die Dateien annimmt
+  und die H4-Kontrolle ohne Abweichung durchläuft. Gerätegenau wie am UCS-Client: IOSv 15.9 speichert
+  `enable secret 9 $14$…` (wandelt Typ 5 selbst um) und `no ip domain lookup`, IOSvL2 15.2 `enable secret 5` und
+  `no ip domain-lookup`. H4 überspringt Banner im `^C`-Format; die Version `banner` zieht es mit `#`-Trennzeichen
+  nach (die H4-Kontrolle meldet diese Zeile als Abweichung).
+- `e2e_client_info.yml` – Client-Diagnose (nur lesend): Windows-Version, Laufzeit, Energieoptionen, Standby-Ereignisse.
+- `e2e_wachhalten.yml` – hält den PC für die Testdauer wach (Hintergrundprozess, Energieoptionen bleiben unverändert).
+  Nötig, weil der UCS-Client nach 15 min ohne Benutzereingabe in den Standby geht.
 - `e2e_vpcs.yml` + `Set-VpcsConfig.ps1` → VPCS über die Konsole konfigurieren (**nur für Tests**, verändert Geräte)
 - H4 wird mit `enaf_backup_root={{ playbook_dir }}/../tests/e2e/loesung` und `enaf_backup_source=novatech_x5`
   aufgerufen – die „Sicherung“ kommt aus dem Repository, am Server wird nichts abgelegt.

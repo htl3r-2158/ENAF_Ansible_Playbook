@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Ansible) { $Ansible.Changed = $true }
 $result = @{ ok = $false; geraete = @{}; error = '' }
+$failed = $false
 try {
     $api = @{ host = '127.0.0.1'; port = 3080; auth = $false; user = ''; password = '' }
     if ($ControllerUrl) { $base = $ControllerUrl.TrimEnd('/') } else {
@@ -55,14 +56,32 @@ try {
                 } else { Start-Sleep -Milliseconds 80 }
             }
             [void]$log.Append($text)
+            return $text
         }
-        $b = $enc.GetBytes("`r"); $s.Write($b, 0, $b.Length); Wait-Prompt 10
+        function Send-Cmd([string]$Cmd, [int]$Sec) { $b = $enc.GetBytes("$Cmd`r"); $s.Write($b, 0, $b.Length); return (Wait-Prompt $Sec) }
+        [void](Send-Cmd '' 10)
+        $answers = @()
         foreach ($c in $prop.Value) {
-            $b = $enc.GetBytes("$c`r"); $s.Write($b, 0, $b.Length); Wait-Prompt 15
+            $out = Send-Cmd $c 15
+            # Antwort von VPCS ohne Echo und Prompt - z. B. eine Fehlermeldung bei ungueltigem Gateway
+            $answers += @(($out -split "`r?`n") | ForEach-Object { $_.Trim() } |
+                          Where-Object { $_ -and $_ -ne $c -and $_ -notmatch '>\s*$' -and $_ -notmatch '^Checking for duplicate' })
         }
+        # Kontrolle: hat VPCS die Adresse wirklich uebernommen? (VPCS lehnt z. B. ein Gateway ausserhalb des Netzes ab)
+        $want = @($prop.Value | Where-Object { $_ -match '^ip \d+\.\d+\.\d+\.\d+/\d+' } | Select-Object -Last 1)
+        $shown = Send-Cmd 'show ip' 10
         $client.Close()
+        if ($want.Count -gt 0) {
+            $exp = ([regex]::Match($want[0], '^ip (\S+)')).Groups[1].Value
+            $have = ([regex]::Match($shown, 'IP/MASK\s*:\s*(\S+)')).Groups[1].Value
+            if ($have -ne $exp) {
+                $result.geraete[$prop.Name] = "FEHLER: VPCS zeigt '$have' statt '$exp' - Antwort: " + ($answers -join ' / ')
+                $failed = $true
+                continue
+            }
+        }
         $result.geraete[$prop.Name] = 'ok: ' + (($prop.Value) -join ' | ')
     }
-    $result.ok = $true
+    $result.ok = -not $failed
 } catch { $result.error = $_.Exception.Message }
 if ($Ansible) { $Ansible.Result = $result } else { $result }

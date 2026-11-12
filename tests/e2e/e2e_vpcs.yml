@@ -1,0 +1,38 @@
+---
+# ENAF Ende-zu-Ende-Test: Endgeraete (VPCS) der NovaTech-Topologie konfigurieren - NUR fuer Tests!
+#   e2e_variante: loesung (Musterloesung) | fehler (typischer Schuelerfehler: Laptop-Entwicklung .1 statt .129)
+#   e2e_projekt:  GNS3-Projektname (Standard ENAF_E2E_NovaTech), e2e_x: Katalognummer (Standard 5)
+- name: "ENAF E2E - VPCS konfigurieren"
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"
+  gather_facts: false
+  vars:
+    e2e_projekt: ENAF_E2E_NovaTech
+    e2e_x: 5
+    e2e_variante: loesung
+    e2e_vpcs:
+      loesung:
+        PC-Empfang: ["ip 10.11.{{ e2e_x }}.1/26 10.11.{{ e2e_x }}.62", "ip dns 9.9.9.9", "save"]
+        Laptop-Entwicklung: ["ip 10.12.{{ e2e_x }}.129/25 10.12.{{ e2e_x }}.254", "ip dns 9.9.9.9", "save"]
+        PC-Verwaltung: ["ip 10.13.{{ e2e_x }}.225/27 10.13.{{ e2e_x }}.254", "ip dns 9.9.9.9", "save"]
+        DNS-Server: ["ip 9.9.9.9/24 9.9.9.254", "save"]
+        Webserver: ["ip 9.9.9.80/24 9.9.9.254", "save"]
+      fehler:
+        Laptop-Entwicklung: ["ip 10.12.{{ e2e_x }}.1/25 10.12.{{ e2e_x }}.254", "save"]
+  tasks:
+    - name: "VPCS konfigurieren ({{ e2e_variante }})"
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/Set-VpcsConfig.ps1') }}"
+        parameters:
+          ProjectName: "{{ e2e_projekt }}"
+          CommandsJson: "{{ e2e_vpcs[e2e_variante] | to_json }}"
+      register: e2e_vpcs_result
+
+    - name: Ergebnis
+      ansible.builtin.debug:
+        msg: "{{ e2e_vpcs_result.result }}"
+
+    - name: Muss geklappt haben
+      ansible.builtin.assert:
+        that: e2e_vpcs_result.result.ok
+        fail_msg: "{{ e2e_vpcs_result.result.error | default('Fehler') }}"
+        quiet: true

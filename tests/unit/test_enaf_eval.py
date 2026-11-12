@@ -137,6 +137,20 @@ class TestNovaTech(unittest.TestCase):
         self.assertFalse(ver['ok'])
         self.assertIn('nicht auswertbar', ver['gefunden'])
 
+    def test_unconfigured_gets_no_free_points(self):
+        st = F.novatech_solution(5)
+        for d in st['devices'].values():
+            if d['kind'] == 'ios':
+                d['config'] = '\n'.join(['Building configuration...', 'hostname Router', '!', 'end', ''])
+            else:
+                d['show_ip'] = '\n'.join(['NAME        : PC1[1]', 'IP/MASK     : 0.0.0.0/0', 'GATEWAY     : 0.0.0.0',
+                                          'DNS         : ', ''])
+                d['pings'] = {}
+        res, _ = run(st, NOVA, overrides={'x': 5})
+        self.assertEqual(res['punkte'], 0, [(i['check'], i['geraet']) for c in res['kategorien'] for i in c['items'] if i['ok'] and i['max'] > 0])
+        prov = items(res, 'rt_provider_privat')[0]
+        self.assertIn('zählt erst', prov['diagnose'])
+
     def test_text_and_html_do_not_leak_secrets(self):
         res, _ = run(F.novatech_broken(5), NOVA)
         text = '\n'.join(E.enaf_eval_text(res))

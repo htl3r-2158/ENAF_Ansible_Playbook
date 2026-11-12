@@ -811,6 +811,27 @@ def _device_problem(dev, st, kind):
     return None
 
 
+def _apply_preconditions(categories):
+    """voraussetzung: <check-id> - Punkte nur, wenn jener Check auf allen Geraeten erfuellt ist.
+    Verhindert Gratispunkte fuer "Abwesenheits"-Checks (z. B. keine Route) in einem unkonfigurierten Netz."""
+    status = {}
+    for cat in categories:
+        for it in cat['items']:
+            prev = status.get(it['check'])
+            status[it['check']] = (prev is None or prev[0]) and it['ok'], it['titel']
+    for cat in categories:
+        for it in cat['items']:
+            pre = it.get('voraussetzung')
+            if not pre or not it['ok']:
+                continue
+            ok, titel = status.get(pre, (False, pre))
+            if not ok:
+                it['ok'] = False
+                it['punkte'] = 0.0
+                it['diagnose'] = '; '.join([d for d in [it['diagnose']] if d] + [
+                    'zählt erst, wenn "%s" erfüllt ist' % titel])
+
+
 def _grade(percent, scale):
     for step in sorted(scale or DEFAULT_GRADES, key=lambda s: -float(s['ab'])):
         if percent >= float(step['ab']):
@@ -852,10 +873,14 @@ def enaf_evaluate(state, rubric, topo=None, host='', params=None):
                     except Exception as exc:  # Fehler im Schema sichtbar machen statt abzubrechen
                         out = Outcome(False, '', 'Auswertungsfehler: %s' % exc, '')
                         warnings.append('Check %s/%s auf %s: %s' % (cat.get('id'), chk.get('id'), dev, exc))
-                items.append(_item(chk, dev, out, points))
+                item = _item(chk, dev, out, points)
+                if chk.get('voraussetzung'):
+                    item['voraussetzung'] = chk['voraussetzung']
+                items.append(item)
         categories.append({'id': cat.get('id'), 'titel': cat.get('titel', cat.get('id')), 'items': items,
                            'bonus': bool(cat.get('bonus'))})
 
+    _apply_preconditions(categories)
     total = maxp = 0.0
     for cat in categories:
         cat['punkte'] = round(sum(i['punkte'] for i in cat['items']), 2)

@@ -103,7 +103,8 @@
         "gateway": {"type": "string"},
         "dns": {"type": "string"},
         "erwartet_erreichbar": {"type": "boolean"},
-        "befehl": {"type": "string", "pattern": "^show [A-Za-z0-9 ./:_|-]+$"}
+        "befehl": {"type": "string", "pattern": "^show [A-Za-z0-9 ./:_|-]+$"},
+        "voraussetzung": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "ID eines anderen Checks, der erfuellt sein muss, damit dieser zaehlt"}
       },
       "allOf": [
         {"if": {"properties": {"typ": {"const": "config"}}}, "then": {"anyOf": [{"required": ["muss"]}, {"required": ["eines_von"]}, {"required": ["darf_nicht"]}]}},

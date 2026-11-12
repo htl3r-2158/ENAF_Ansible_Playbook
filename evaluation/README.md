@@ -123,6 +123,11 @@ In allen Texten kann `{{ x }}` (bzw. jeder andere Parameter) verwendet werden, z
 | `ping` | `ziel` (eine oder mehrere IPs), `erwartet_erreichbar` (Standard true) | Ping vom Gerät (IOS oder VPCS) |
 | `ausgabe` | `befehl` (nur `show …`), `muss`, `eines_von`, `darf_nicht` | Ausgabe eines show-Befehls, z. B. `show vlan brief`, `show etherchannel summary`, `show ip route` |
 
+Zusätzlich bei jedem Check: `voraussetzung: <check-id>` – der Check zählt nur, wenn der genannte Check erfüllt ist.
+Wichtig für „Abwesenheits“-Checks (`keine_route`, `darf_nicht`, Ping „nicht erreichbar“), die sonst ein
+unkonfiguriertes Netz belohnen würden (Beispiel NovaTech: „R-PROVIDER ohne Routen in private Netze“ zählt erst,
+wenn das Provider-Interface konfiguriert ist).
+
 Regeln: Regex im Python-Format, Zeilenanfang `^` bezieht sich auf die Zeile **ohne** führende Leerzeichen
 (bei `abschnitt`) bzw. auf die Originalzeile (bei `config`, dort haben Unterbefehle ein Leerzeichen am Anfang).
 Für `ausgabe` sind nur lesende `show`-Befehle erlaubt (wird geprüft).

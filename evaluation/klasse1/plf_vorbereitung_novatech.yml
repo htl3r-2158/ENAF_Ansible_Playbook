@@ -309,7 +309,7 @@ kategorien:
          ziel: 0.0.0.0/0, next_hop: '172.31.{{ x }}.42', nur_next_hop: true,
          warum: 'Einziger Weg nach außen ist R-ZENTRALE (.42) - Default-Route mit Next-Hop.'}
       - {id: rt_provider_privat, titel: R-PROVIDER ohne Routen in private Netze, typ: keine_route,
-         geraete: R-PROVIDER, punkte: 2, netze: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16],
+         geraete: R-PROVIDER, punkte: 2, netze: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16], voraussetzung: if_provider_isp,
          warum: 'Private Adressen (RFC 1918) werden im Internet nicht geroutet. Ein Provider trägt keine Routen in Kundennetze mit privaten Adressen ein - dafür bräuchte die Firma NAT (Angabe: "R-PROVIDER gehört dem Provider").'}
 
   # ------------------------------------------------------------------------------------------

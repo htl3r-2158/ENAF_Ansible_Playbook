@@ -67,16 +67,25 @@ def header(lines):
     return ['Building configuration...', '', 'Current configuration : %d bytes' % len(body), '!'] + lines
 
 
+# So zeigen die Geraete am UCS-Client "show running-config" an (E2E-Test, Semaphore-Task #57):
+#  - IOSv 15.9 wandelt "enable secret 5" beim Speichern in Typ 9 um ($14$ = Typ-5-Hash nochmals mit scrypt
+#    gehasht) und schreibt "no ip domain lookup";
+#  - IOSvL2 15.2 behaelt Typ 5 und schreibt "no ip domain-lookup".
+# Eine echte H3-Sicherung enthaelt genau diese Formen - nur dann meldet die H4-Kontrolle keine Abweichung.
+SECRET_IOSV = '9 $14$mERr$qFBAoA/JVm5Y4U$DF2qBPNJaKklIuRlSiHd1Urpw9vMUKU/ZpB6eSeZM1U'   # = cisco, von IOSv erzeugt
+
+
 def base(name):
+    router = name.startswith('R-')
     return [
-        'version 15.9',
+        'version 15.9' if router else 'version 15.2',
         'service password-encryption',
         '!',
         'hostname %s' % name,
         '!',
-        'enable secret 5 %s' % md5_crypt(PASSWORT, SALT),
+        'enable secret %s' % (SECRET_IOSV if router else '5 ' + md5_crypt(PASSWORT, SALT)),
         '!',
-        'no ip domain lookup',
+        'no ip domain lookup' if router else 'no ip domain-lookup',
         '!',
     ]
 

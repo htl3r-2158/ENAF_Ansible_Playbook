@@ -239,7 +239,10 @@ Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü
 - **Releases**: Tag `vX.Y.Z` auf `main` (SemVer, `CHANGELOG.md`) → Release-Workflow baut `.deb` + Windows-ZIP.
 - **Tests lokal**: `python -m unittest discover -s tests/unit`, `python -m unittest discover -s tests/integration`
   (braucht PowerShell). Simulator allein: `python tests/sim/gns3_sim.py --scenario broken --password cisco`.
-- **Ende-zu-Ende am echten Client**: `tests/e2e/README.md`. Ergebnisse: `docs/Testmatrix.md`.
+- **Ende-zu-Ende am echten Client**: `tests/e2e/README.md`. Ergebnisse: `docs/Testmatrix.md` (Teil E, 12.11.2026:
+  Musterlösung 95/95, Fehlerfall 81,5/95 mit allen Diagnosen, unkonfiguriert 0/95, Aufgabe erfassen mit Selbsttest 100 %).
+- **Konsolen-Passwörter im Test**: Die Auswertung braucht die Übungspasswörter (`zugang.passwoerter` im Schema oder
+  Secret `enaf_eval_passwords`). Die NovaTech-Angabe nennt keine – im Test wurde `cisco` als Extra-Variable übergeben.
 
 ---
 
@@ -268,6 +271,10 @@ Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü
 | `Topologie: Kabel fehlt / falscher Port` | Kabel umgesteckt oder gelöscht | Verkabelung laut Angabe |
 | Aufgaben prüfen: `unbekanntes Feld "punkt"` | Tippfehler im Schema | Feldname korrigieren (VS Code zeigt es an) |
 | Semaphore: `Failed to install requirements` | kein Internet für Ansible Galaxy | Internet am Server, oder Template-Option „Skip Galaxy“ |
+| PC mitten im Lauf `Host is unreachable` | Windows-Standby (am UCS-Client nach 15 min ohne Eingabe) | Standby am Lab-PC abschalten (H1); für Tests „TEST · E2E PC wach halten“ |
+| `Ist-Stand vom PC unvollstaendig … depth` | Rückgabetiefe von `win_powershell` zu klein (eigene Playbook-Kopie?) | `enaf_eval_result_depth` ≥ 6 (Standard 10) |
+| Nach H4-Wiederherstellung „Banner fehlt“ | H4 überspringt Banner (`^C`-Format) | Banner von Hand setzen; Hinweis an H4 ist gemeldet |
+| `zählt erst, wenn „…“ auf diesem Gerät erfüllt ist` | Check mit `voraussetzung` (z. B. `no ip domain lookup` hat IOSv ab Werk) | erst die Voraussetzung lösen (meist Hostname) |
 
 ---
 

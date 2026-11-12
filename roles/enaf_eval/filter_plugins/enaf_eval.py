@@ -994,7 +994,8 @@ def enaf_eval_text(result, details=True, show_points=True):
 
 
 def enaf_eval_overview(results, show_points=True):
-    L = ['%-16s %-28s %10s %7s  %s' % ('PC', 'Projekt', 'Punkte', '%', 'Note')]
+    L = ['%-16s %-28s %10s %7s  %s' % (('PC', 'Projekt', 'Punkte', '%', 'Note') if show_points else
+                                       ('PC', 'Projekt', 'Checks', '', 'Stand'))]
     for r in sorted(results or [], key=lambda x: x.get('host', '')):
         if r.get('fehler'):
             L.append('%-16s %-28s %10s %7s  %s' % (r.get('host', ''), '-', '-', '-', 'FEHLER: ' + r['fehler']))

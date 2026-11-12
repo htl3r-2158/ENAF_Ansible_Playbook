@@ -21,6 +21,14 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 - CI (`.github/workflows/enaf-ci.yml`): Unit-Tests, Syntax-Check aller Playbooks, Integrationstest gegen
   GNS3/Cisco-Simulator, H6-Lauf mit simulierten PCs, Ende-zu-Ende-Test des Linux-Installers.
 
+### Behoben (Ende-zu-Ende-Test am UCS-Client, 12.11.2026)
+- Auswertung brach am echten PC ab: `win_powershell` gibt Ergebnisse standardmäßig nur bis Tiefe 2 zurück →
+  `depth` (`enaf_eval_result_depth`, 10) in allen Aufrufen, Strukturprüfung des Ist-Stands mit klarer Meldung.
+- Gratispunkte im unkonfigurierten Netz durch IOSv-Werkseinstellung (`no ip domain lookup`) → `voraussetzung`
+  gilt gerätegenau; NovaTech-Schema und Generator angepasst.
+- Survey-Titel mit Komma wurde abgeschnitten; der Semaphore-Planer meldet so etwas jetzt als Fehler.
+- Klassenübersicht im Modus Selbstkontrolle ohne „Punkte/Note“-Kopf.
+
 ### Dokumentation
 - `docs/H5-H7_Arbeitsprotokoll.md`, `docs/H7_Semaphore_Fork_Analyse.md`, `docs/H5_H6_H7_Anleitung.md`,
   `docs/Abhaengigkeiten_Team.md`

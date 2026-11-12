@@ -16,6 +16,14 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
    `topologie` und `gns3topo_start_nodes` auf. **Bitte diese Variablennamen stabil halten** (oder mir Bescheid geben).
 4. Kleinigkeit: `h1_check_client.yml` sagt im Tasknamen „WinRM (5986)“, mit `inventory/windows.yml` wird
    aber 5985/HTTP verwendet.
+5. **Standby am UCS-Client** (gefunden im Ende-zu-Ende-Test, Semaphore-Task #49/#52): Der Client geht nach
+   **15 min ohne Benutzereingabe in den Standby** – auch mitten in einem Ansible-Lauf (WinRM hält ihn nicht wach).
+   Dann ist er bis zum Aufwecken weg. Vorschlag für die Client-Vorbereitung (H1):
+   `powercfg /change standby-timeout-ac 0` und `powercfg /change hibernate-timeout-ac 0`.
+   Ich habe am Client nichts dauerhaft geändert; für den Test hält ihn ein Hintergrundprozess 90 min wach
+   (`tests/e2e/e2e_wachhalten.yml`).
+6. **Zeitzone des UCS-Clients** ist UTC−8 (Pacific) statt Mitteleuropa – Zeitstempel am PC liegen 9 h daneben.
+   Vorschlag für H1: `Set-TimeZone -Id 'W. Europe Standard Time'`.
 
 ## Mattias (H3/H4)
 1. **Doppelter Konsolen-Code**: Die Telnet-Logik aus `gns3_config_backup.yml` steckt in ähnlicher Form in
@@ -28,6 +36,14 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
    deshalb standardmäßig **aus**.
 3. `gns3_config_backup.yml` wird von meinem Workflow per `import_playbook` mit `enaf_hosts`, `enaf_fail_on_error`,
    `enaf_show_config`, `enaf_save_on_client` aufgerufen → **Variablennamen bitte stabil halten**.
+4. **H4 stellt das MOTD-Banner nicht wieder her** (gefunden im Ende-zu-Ende-Test): `show running-config` zeigt
+   Banner als `banner motd ^C…^C`, und `gns3_config_restore.yml` überspringt diese Zeilen absichtlich. Nach
+   Sicherung → Wiederherstellung fehlt das Banner (in der Auswertung 0,5 Punkte „Banner fehlt“).
+   Vorschlag: beim Einspielen `^C` durch ein Trennzeichen ersetzen, das im Text nicht vorkommt (z. B. `#`), und
+   die Kontrolle genauso umwandeln. Im Test ziehe ich das Banner mit einer eigenen „Version“ nach.
+5. Klein: Eine Sicherungsdatei ohne `Current configuration` wird als „keine Sicherung“ gemeldet, obwohl sie
+   existiert (passiert bei handgeschriebenen Musterlösungen). Eine eigene Meldung „Datei hat kein
+   show-running-config-Format“ würde die Fehlersuche abkürzen.
 
 ## Theo und Nikola (H8a/b/c, O5)
 1. **Bewertungsschemata**: Format und drei Beispiele liegen unter `evaluation/` (`evaluation/README.md`).

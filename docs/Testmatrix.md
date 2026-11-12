@@ -1,6 +1,6 @@
 # ENAF – Testmatrix H5 / H6 / H7 / O4
 
-Stand: 12.11.2026 · Branch `feature/h6-auswertung` · Status: **OK** bestanden · **FEHLER** nicht bestanden ·
+Stand: 12.11.2026, nach dem Ende-zu-Ende-Test am UCS-Client · Branch `feature/h6-auswertung` · Status: **OK** bestanden · **FEHLER** nicht bestanden ·
 **OFFEN** noch nicht durchgeführt. Jede Zeile nennt Ebene, Umgebung und Nachweis (Test-ID, CI-Lauf, Semaphore-Task).
 
 ## Testebenen und Umgebungen
@@ -33,6 +33,9 @@ Stand: 12.11.2026 · Branch `feature/h6-auswertung` · Status: **OK** bestanden 
 | A13 | A | H6-Lauf mit 2 simulierten PCs | 95/95 Sehr gut und 77,5/95 Gut, Klassenübersicht | OK | CI-Schritt „Kompletter Ansible-Lauf H6“ |
 | A14 | A | H6 mit absichtlich ausgeschaltetem PC | PC als FEHLER in Übersicht, Rest bewertet, Lauf rot | OK | WSL-Lauf, Semaphore lokal Task 2 |
 | A15 | A | Selbstkontrolle (`show_points=false`, x vorgegeben) | keine Punkte/Note im Log | OK | WSL-Lauf |
+| A16 | U | Ist-Stand mit abgeschnittenen Daten (win_powershell-Tiefe) | klare Fehlermeldung statt Fehlbewertung | OK | `TestStateCheck` |
+| A17 | U | Voraussetzung gerätegenau, IOSv-Werkseinstellung `no ip domain lookup` | keine Gratispunkte | OK | `TestPreconditionPerDevice`, `test_unconfigured_gets_no_free_points` |
+| A18 | U | Jeder ENAF-Aufruf von win_powershell setzt `depth` ≥ 6 | statische Prüfung | OK | `TestWinPowershellDepth` |
 
 ## B. Sammler am PC (PowerShell, nur lesend)
 
@@ -86,7 +89,8 @@ Stand: 12.11.2026 · Branch `feature/h6-auswertung` · Status: **OK** bestanden 
 | D09 | S | Mehrere Variable Groups je Template (`environment_ids`) → YAML-Ausgabe | lesbares Log | OK | lokale Semaphore Task |
 | D10 | A | Workflow-Import: `import_playbook`-Variablen vor Play-Variablen | Vorrang | OK | WSL-Test |
 | D11 | S | Team-Semaphore: Test-Repository auf Feature-Branch, TEST-Template | Checkout + Schema ok | OK | Team-Semaphore Task #44, #45 |
-| D12 | S | Team-Semaphore: TEST-Kopien aller ENAF-Templates (Reiter TEST) | angelegt | OFFEN | siehe E |
+| D12 | S | Team-Semaphore: TEST-Kopien aller ENAF-Templates (Reiter TEST) über die API, Planer-Vorschau ohne Fehler | 1 Reiter, 8 neu, 1 geändert | OK | Team-Semaphore, Templates 13–20 |
+| D13 | U | Planer: Komma in ungequotetem Survey-Titel | als Fehler gemeldet | OK (echter Fehler in `enaf_projekt.yml` gefunden und behoben) | `test_comma_in_unquoted_title_is_reported`, `test_project_config_has_no_broken_survey_fields` |
 
 ## E. Ende-zu-Ende am UCS-Client (echte Geräte)
 
@@ -94,17 +98,38 @@ Ablauf: `tests/e2e/README.md`. Projekt `ENAF_E2E_NovaTech` (NovaTech, x = 5), Ü
 
 | ID | Schritt | Erwartet | Ergebnis | Semaphore-Task |
 |---|---|---|---|---|
-| E1 | WinRM zum Client | ok | OFFEN | |
-| E2 | Unterricht starten (H1-Prüfung + H2 + Geräte starten) | 14 Geräte, 13 Kabel, gestartet | OFFEN | |
-| E3 | H6 unkonfiguriert ohne Katalognummer | FEHLER „x nicht erkannt“ | OFFEN | |
-| E4 | H6 unkonfiguriert, x=5 | 0 Punkte, Topologie 27/27 | OFFEN | |
-| E5 | Musterlösung einspielen (H4 + VPCS) | 8/8 Router, 5 VPCS | OFFEN | |
-| E6 | H6 Musterlösung | 95/95 Sehr gut, x=5 erkannt | OFFEN | |
-| E7 | Neue Aufgabe aus Musterlösung | Selbsttest 100 %, Dateien am PC | OFFEN | |
-| E8 | Fehler einspielen (H4 „fehler“ + VPCS) | gesetzt | OFFEN | |
-| E9 | Abgabe & Auswertung inkl. H3-Sicherung | eingebaute Fehler mit Diagnose | OFFEN | |
-| E10 | H6 Selbstkontrolle | ohne Punkte, HTML am PC | OFFEN | |
-| E11 | Testprojekt entfernen (H2) | gelöscht | OFFEN | |
+| E0 | Bestandsaufnahme „GNS3 Discover“ (Team-Template, nur lesend) | Projekte am Client | OK: Henrys `PLF_Vorbereitung_NovaTech` geöffnet, gestoppt; Konsolen auf der Remote-GNS3-VM 192.168.10.181 | #47 |
+| E1 | WinRM zum Client | ok | OK | #46 |
+| E2 | Unterricht starten (H1-Prüfung + H2 + Geräte starten) | 14 Geräte, 13 Kabel, gestartet | OK: GNS3 2.2.61, Server „vm“ (192.168.10.181), Templates gefunden, 14 Geräte, 13 Verbindungen, 50 Zeichnungen, Kontrolle OK, alle gestartet (22 s) | #48 |
+| E3a | H6 unkonfiguriert ohne Katalognummer (1. Versuch) | – | Client ging mitten im Lauf in den Standby → PC als FEHLER „nicht erreichbar“ in der Übersicht, Lauf rot (Fehlerbehandlung bestätigt) | #49 |
+| E3d | Client-Diagnose (nur lesend) | Ursache | Standby nach 15 min ohne Benutzereingabe (Netzbetrieb), Ereignis 42 „entering sleep“ um 09:09 UTC; Zeitzone des PCs UTC−8 | #52 |
+| E3w | PC für 90 min wach halten (Hintergrundprozess, Energieoptionen unverändert) | Anforderung aktiv | OK: `powercfg /requests` zeigt powershell.exe unter SYSTEM | #54 |
+| E3 | H6 unkonfiguriert ohne Katalognummer | FEHLER „x nicht erkannt“ | OK: „x (Katalognummer) konnte nicht erkannt werden – bitte beim Start vorgeben“, Lauf rot (36 s) | #51 |
+| E4a | H6 unkonfiguriert, x=5 (1. Versuch) | 0 Punkte | **FEHLER** → behoben: `'str' object has no attribute 'get'` – win_powershell gibt nur bis Tiefe 2 zurück (H-14) | #53 |
+| E4b | H6 unkonfiguriert, x=5 (2. Versuch) | 0 Punkte | **FEHLER** → behoben: 2,5/95 – IOSv hat `no ip domain lookup` ab Werk (H-15) | #55 |
+| E4 | H6 unkonfiguriert, x=5 | 0 Punkte, Topologie 27/27 | OK: 0/95, Topologie-Kontrolle 27/27 (14 Geräte, 13 Verbindungen), 51 s | #56 |
+| E5v | VPCS konfigurieren (Musterlösung) | 5 VPCS | OK: 5/5 (21 s) | #58 |
+| E5a | Musterlösung einspielen (H4, 1. Versuch) | 8/8 Router | Konfiguration vollständig, keine Router-Fehlermeldung, aber H4-Kontrolle **ABWEICHUNG** → behoben in den Testdateien: IOSv 15.9 wandelt `enable secret 5` in Typ 9 (`$14$`), IOSvL2 schreibt `no ip domain-lookup` (H-16) | #57 |
+| E5 | Musterlösung einspielen (H4, Testdateien im echten Geräteformat) | 8/8 Router, Kontrolle ohne Abweichung | OK: 8 von 8 wiederhergestellt, Kontrolle „stimmt überein“ bei allen, 3 min 6 s | #59 |
+| E6a | H6 Musterlösung (x automatisch, Passwort `cisco`) | nur Abzug „Banner“ (H4 überspringt `^C`-Banner) | OK: **91/95 → Sehr gut (1)**; x = 5 automatisch erkannt (15/15 Fundstellen); einziger Abzug „Banner fehlt“ auf 8 Geräten (8 × 0,5); Pings 8/8 echt; 50 s | #60 |
+| E6h | Banner nachziehen (H4 Version `banner`, `enaf_fail_on_error=false`) | Banner gesetzt | OK: keine Router-Fehlermeldung; H4-Kontrolle meldet die `#`-Zeile erwartungsgemäß als fehlend (Anzeige `^C`) | #61 |
+| E6 | H6 Musterlösung komplett | 95/95 Sehr gut, x=5 erkannt | OK: **95/95 (100 %) → Sehr gut (1)**, alle 7 Kategorien voll, Topologie 27/27, x = 5 automatisch (15/15) | #62 |
+| E7 | Neue Aufgabe aus Musterlösung (x=5, Muster `172.31.x.,10.11.x.,10.12.x.,10.13.x.`, Passwort `cisco`) | Selbsttest 100 %, Dateien am PC | OK: Topologie 14 Geräte/13 Verbindungen (Henrys Konverter), Schema mit 114 Prüfpunkten/74 Punkten, Parameter x = 5, **Selbsttest 100 %**, Ablage `C:\ENAF\Aufgaben\klasse1_e2e_novatech\` mit LIESMICH.txt (1 min 35 s); Pings vom Webserver in private Netze als „nicht erreichbar, 0 Punkte“ erkannt (Provider ohne private Routen) | #63 |
+| E8v | VPCS-Fehler (Laptop-Entwicklung `.1` statt `.129`) | gesetzt | OK | #65 |
+| E8 | Fehler einspielen (H4 Version `fehler`, Passwort `cisco`, `enaf_fail_on_error=false`) | Fehler gesetzt | TEILWEISE: R-PROVIDER, SW-EMPFANG und bei R-ZENTRALE Gi0/2 `shutdown` + Route `.0` gesetzt; **R-ZENTRALE Gi0/1 blieb auf `.34`** – IOSv übernimmt `.33` (Adresse des direkt verbundenen Nachbarn R-EMPFANG) auch im 2. Versuch nicht, ohne Meldung, die H4 erkennt (Beobachtung, siehe I); `no …`-Zeilen erwartungsgemäß als „fehlend“ gemeldet | #64, #68 |
+| E8va | VPCS-Fehler `.1/25` mit Gateway `.254` (1. Fassung) | gesetzt | **FEHLER im Testskript** → behoben: VPCS lehnt ein Gateway außerhalb des Netzes ab, das Skript meldete trotzdem ok (H-17) | #65 |
+| E8vb | VPCS-Fehler `.1/24` (Kontrolle per `show ip`) | gesetzt | OK: `10.12.5.1/24` bestätigt | #67 |
+| E9 | Abgabe & Auswertung mit H3-Sicherung (`enaf_abgabe_sichern=true`) | H3-Sicherung, Fehler mit Diagnose | OK: H3 „8 von 8 Routern gesichert“ (Container `/tmp/semaphore/enaf_backups/win-client/ENAF_E2E_NovaTech/2026-11-12_09-56-07`); H6 83,5/95 → Gut (2) mit allen tatsächlich gesetzten Fehlern (Laptop-Fehler war noch nicht gesetzt, s. E8va) | #66 |
+| E9b | Abgabe & Auswertung ohne Sicherung (Standard) | H3 übersprungen, alle Fehler mit Diagnose | OK: **81,5/95 → Gut (2)**; erkannt: SW-EMPFANG „enable password statt enable secret“, R-ZENTRALE Gi0/2 „shutdown – no shutdown fehlt“, SW-EMPFANG ohne Default-Gateway, Laptop „Adresse liegt im Netz 10.12.5.0/24 statt 10.12.5.128/25“, R-ZENTRALE „Route mit falscher Maske/Netzadresse“, R-PROVIDER Route ins private Netz, 2 Pings „nicht erreichbar“; Summe der Abzüge 13,5 = 95 − 81,5 | #69 |
+| E10 | H6 Selbstkontrolle | ohne Punkte, HTML am PC | OK: keine Punkte/Note im Log, Übersicht „110/118 Checks erfüllt“, Feedback-Seite unter `C:\ENAF\Auswertung` am PC; Kopfzeile der Übersicht nannte noch „Punkte/Note“ → behoben (H-18) | #70 |
+| E11 | Testprojekt entfernen (H2) | gelöscht | OK: „Projekt 'ENAF_E2E_NovaTech' geloescht“ (7 s) | #71 |
+| E12 | Endzustand (GNS3 Discover) | wie vor dem Test | OK: nur Henrys `PLF_Vorbereitung_NovaTech` geöffnet, unverändert (1 gestartet, 13 gestoppt) | #72 |
+
+**Zusammenfassung Teil E:** Der komplette Ablauf H1-Prüfung → H2-Aufbau → H6 leer → H4-Musterlösung → H6 95/95 →
+Aufgabe erfassen (Selbsttest 100 %) → Fehler → H3+H6 mit Diagnosen → Selbstkontrolle → H2-Entfernen läuft auf echten
+Geräten (IOSv 15.9, IOSvL2 15.2, VPCS) über die Team-Semaphore. Gefunden und behoben wurden dabei 2 Fehler im Auswerter
+(H-14, H-15), 1 kosmetischer (H-18) und 4 in den Testdaten/-skripten (H-12, H-16, H-17, Survey H-13); Hinweise an das Team
+stehen in `docs/Abhaengigkeiten_Team.md` (Standby/Zeitzone am Client, H4 und Banner).
 
 ## F. Produkt / Installer (H7)
 
@@ -144,8 +169,18 @@ Ablauf: `tests/e2e/README.md`. Projekt `ENAF_E2E_NovaTech` (NovaTech, x = 5), Ü
 | 9 | Unkonfiguriertes Netz bekam Punkte (Abwesenheits-Checks) | Design | Feld `voraussetzung`, negative Pings 0 Punkte |
 | 10 | Unlesbare Regex (`switchport\ mode\ trunk`) | `re.escape` maskiert Leerzeichen | eigene Maskierung nur von Sonderzeichen |
 | 11 | Setup-Lauf in Offline-Testumgebung scheitert | Ansible Galaxy ohne Internet | nur Testumgebung: `skip_galaxy_install` |
+| 12 | E2E-Musterlösung wäre von H4 ignoriert worden | H4 nimmt nur Dateien mit `Current configuration` an und vergleicht danach mit `show running-config` | Testdateien im Format einer echten H3-Sicherung (`enable secret 5`, `password 7`); vorab offline mit H4s eigener Umwandlungsfunktion geprüft |
+| 13 | Survey-Titel „GNS3-Projekt (geöffnet“ abgeschnitten | Komma in YAML-Flow-Map (`enaf_projekt.yml`) | Titel gequotet; Planer meldet unbekannte Felder als Fehler (D13) |
+| 14 | Bewertung bricht am echten PC ab (`'str' object has no attribute 'get'`) | `win_powershell` gibt Ergebnisse standardmäßig nur bis Tiefe 2 zurück → Pings/Ports als „System.Collections.Hashtable“; Simulator-Test rief das Skript direkt auf | `depth: 10` in allen Aufrufen; `check_state()` meldet abgeschnittene Daten klar; Regressionstests `test_enaf_robustheit.py` |
+| 15 | 2,5 Gratispunkte im unkonfigurierten Netz | IOSv 15.9 hat `no ip domain lookup` ab Werk | `voraussetzung` jetzt gerätegenau; NovaTech und Generator: domain_lookup zählt erst mit Hostname; Test mit echter Werkseinstellung |
+| 16 | H4-Kontrolle meldet Abweichung, obwohl alles eingespielt ist | Testdaten nicht gerätegenau: IOSv 15.9 speichert `enable secret 5` als Typ 9 (`$14$`), IOSvL2 15.2 schreibt `no ip domain-lookup` | Testdateien im echten `show running-config`-Format je Gerätetyp (betrifft nur Testdaten; echte H3-Sicherungen haben diese Form ohnehin) |
+| 17 | VPCS-Testskript meldet „ok“, obwohl VPCS die Eingabe ablehnt | `ip 10.12.5.1/25 10.12.5.254`: Gateway außerhalb des Netzes; Skript prüfte die Antwort nicht | Kontrolle per `show ip` mit VPCS-Antwort in der Meldung; realistischer Fehler `.1/24` |
+| 18 | Klassenübersicht im Modus Selbstkontrolle mit Kopf „Punkte/Note“ | Kopfzeile fest | Kopf „Checks/Stand“ ohne Punkte (`TestOverviewSelfCheck`) |
 
 ## I. Nicht abgedeckt / Grenzen
-- Echte Geräte (Teil E) – abhängig von VPN und UCS-Client.
 - Windows-Installer Ende-zu-Ende (F08).
+- Fehlerbild „falsche Hostadresse = Adresse des Nachbarn“ auf echtem IOSv: IOSv übernahm `ip address 172.31.5.33`
+  auf R-ZENTRALE Gi0/1 (Adresse von R-EMPFANG) in 2 Versuchen nicht, ohne Meldung, die H4 auswertet (#64, #68);
+  Ursache offen. Die Diagnose dieses Fehlers ist mit Testdaten abgedeckt (A09).
+- Nur ein echter Client (UCS); mehrere PCs gleichzeitig nur mit simulierten PCs (A13).
 - Lasttest mit vielen PCs gleichzeitig (Antrag: Nicht-Ziel N6). Parallelität je PC: 6 Geräte gleichzeitig.

@@ -131,12 +131,13 @@ def loesung(x):
 
 
 def fehler(x):
-    """Gleiche Fehler wie tests/unit/fixtures.py novatech_broken() - werden auf die Loesung gemergt
-    (deshalb mit "no ..."-Zeilen; die H4-Kontrolle meldet diese als Abweichung -> enaf_fail_on_error=false)."""
+    """Fehler wie tests/unit/fixtures.py novatech_broken() - werden auf die Loesung gemergt
+    (deshalb mit "no ..."-Zeilen; die H4-Kontrolle meldet diese als Abweichung -> enaf_fail_on_error=false).
+    Nicht dabei: R-ZENTRALE Gi0/1 mit .33 (Adresse des Nachbarn R-EMPFANG) - echtes IOSv 15.9 uebernimmt das nicht
+    (E2E-Test, Semaphore-Task #64/#68); dieses Fehlerbild ist nur mit Testdaten abgedeckt."""
     X = str(x)
     cfg = {
-        'R-ZENTRALE': ['interface GigabitEthernet0/1', ' ip address 172.31.%s.33 255.255.255.252' % X,
-                       'interface GigabitEthernet0/2', ' shutdown',
+        'R-ZENTRALE': ['interface GigabitEthernet0/2', ' shutdown',
                        'no ip route 10.12.%s.128 255.255.255.128 172.31.%s.37' % (X, X),
                        'ip route 10.12.%s.0 255.255.255.128 172.31.%s.37' % (X, X), 'end'],
         'R-PROVIDER': ['ip route 10.0.0.0 255.0.0.0 81.217.64.46', 'end'],

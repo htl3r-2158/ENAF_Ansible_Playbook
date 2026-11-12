@@ -84,6 +84,19 @@ class TestPreconditionPerDevice(unittest.TestCase):
         self.assertEqual(dl[0].get('voraussetzung'), 'hostname')
 
 
+class TestOverviewSelfCheck(unittest.TestCase):
+    """E10 (Task #70): Die Klassenuebersicht nannte im Modus Selbstkontrolle in der Kopfzeile noch Punkte/Note."""
+
+    def test_header_without_points(self):
+        rubric = E.enaf_eval_render(load('evaluation/klasse1/plf_vorbereitung_novatech.yml'), {'x': 5})
+        res = E.enaf_evaluate(F.novatech_solution(5), rubric, host='pc1')
+        lines = E.enaf_eval_overview([res], show_points=False)
+        self.assertNotIn('Punkte', lines[0])
+        self.assertNotIn('Note', lines[0])
+        self.assertIn('Checks erfüllt', lines[1])
+        self.assertIn('Note', E.enaf_eval_overview([res])[0])
+
+
 def _win_powershell_tasks(obj):
     if isinstance(obj, dict):
         if 'ansible.windows.win_powershell' in obj:

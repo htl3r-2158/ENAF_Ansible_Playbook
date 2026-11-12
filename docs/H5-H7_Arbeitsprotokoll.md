@@ -272,8 +272,40 @@ Sammler mit Projektdatei und `show`-Befehlen für alle IOS-Geräte, VPCS-DHCP-Er
 - Vorbereitet: `tests/e2e/` (Musterlösung und Fehlervariante im H3/H4-Format, VPCS-Testskript, Ablauf E1–E11).
   H4 wird mit `enaf_backup_root` aus dem Repository gespeist → am Server wird nichts abgelegt.
 - **Blockiert:** Die FortiClient-VPN-Verbindung des Entwicklungs-PCs war getrennt; Semaphore-Server und UCS-Client
-  waren nicht erreichbar. Teil E der Testmatrix ist daher OFFEN.
+  waren nicht erreichbar. Teil E der Testmatrix war daher zunächst OFFEN (am selben Tag nachgeholt, siehe 8).
 
 ### 7.4 Ergebnisse
 - 34 Unit-Tests, 2 Integrationstests (PowerShell 5.1 lokal, PowerShell 7 in CI), alle CI-Läufe grün.
 - `docs/Testmatrix.md` (alle Testfälle mit Nachweis), `docs/ENAF_Handbuch.md` (Funktionsweise und Anwendung).
+
+## 8. Ende-zu-Ende-Test am UCS-Client (12.11.2026, 08:50–10:10 UTC)
+
+### 8.1 Vorgehen und Sicherheitsentscheidungen
+- **Zugang:** VPN verbunden, Semaphore über die angemeldete Browser-Sitzung bedient (kein API-Token erzeugt).
+  Das WinRM-Passwort des Clients wurde **nicht** verwendet – die Team-Semaphore hat es bereits als Secret in der
+  Variable Group „windows“. Kein direkter Zugriff vom Entwicklungs-PC auf den Client.
+- **Team-Semaphore nur ergänzt:** Reiter „TEST“ und TEST-Templates (Repository „ENAF Test-Branch“ →
+  `feature/h6-auswertung`); bestehende Templates unverändert. Planer-Vorschau vorher offline geprüft.
+- **Eigenes Testprojekt** `ENAF_E2E_NovaTech`, damit Henrys `PLF_Vorbereitung_NovaTech` unberührt bleibt
+  (Bestandsaufnahme davor und danach mit „GNS3 Discover“: identisch).
+- Vor dem ersten Gerätezugriff die Testdateien offline mit **H4s eigener Umwandlungsfunktion** geprüft (aus dem
+  Playbook extrahiert) – so fiel auf, dass H4 nur Dateien mit `Current configuration` annimmt.
+
+### 8.2 Was echte Geräte zeigten, der Simulator aber nicht
+| Befund | Ursache | Entscheidung |
+|---|---|---|
+| Client verschwindet mitten im Lauf | Standby nach 15 min ohne Benutzereingabe (Ereignis 42) | Kein dauerhafter Eingriff am Team-Client: Hintergrundprozess hält ihn 90 min wach (`SetThreadExecutionState`); dauerhafte Lösung an Henry (H1) gemeldet |
+| `'str' object has no attribute 'get'` | `win_powershell` gibt standardmäßig nur bis Tiefe 2 zurück | `depth` überall setzen + Strukturprüfung `check_state()` – lieber klarer Abbruch als stille Fehlbewertung; statischer Test, dass jeder Aufruf `depth` setzt |
+| 2,5 Punkte im leeren Netz | IOSv hat `no ip domain lookup` ab Werk | `voraussetzung` gerätegenau; Check zählt erst mit richtigem Hostnamen (Schema + Generator) |
+| H4-Kontrolle „Abweichung“ trotz vollständiger Config | IOSv speichert `enable secret 5` als Typ 9 (`$14$`), IOSvL2 `no ip domain-lookup` | Testdaten im echten Geräteformat (echte H3-Sicherungen haben es ohnehin) |
+| Banner fehlt nach H4 | H4 überspringt `^C`-Banner absichtlich | an Mattias gemeldet; im Test eigene Version `banner` |
+| VPCS-Fehler „gesetzt“, aber nicht vorhanden | VPCS lehnt Gateway außerhalb des Netzes ab | Testskript kontrolliert mit `show ip`; realistischer Fehler `.1/24` |
+| `.33` auf R-ZENTRALE Gi0/1 nicht übernommen | IOSv-Verhalten (Adresse des Nachbarn), Ursache offen | aus den Gerätetests genommen, bleibt mit Testdaten abgedeckt |
+
+### 8.3 Ergebnis
+- Musterlösung: **95/95 → Sehr gut (1)**, x = 5 automatisch erkannt, Topologie 27/27, echte Pings 8/8 (#62).
+- Fehlerfall: **81,5/95 → Gut (2)**, jeder gesetzte Fehler mit richtiger Diagnose und Begründung (#69).
+- Unkonfiguriert: **0/95** (#56); ohne Katalognummer klare Meldung (#51); Client weg → PC als FEHLER in der Übersicht (#49).
+- Aufgabe aus Musterlösung: Topologie + Schema (114 Prüfpunkte), **Selbsttest 100 %**, Ablage am PC (#63).
+- Laufzeiten: Auswertung eines PCs mit 14 Geräten 50–53 s (davon ~25 s Collection-Installation in Semaphore).
+- Unit-Tests 34 → 44. Testmatrix Teil E: `docs/Testmatrix.md`.

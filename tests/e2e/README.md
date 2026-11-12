@@ -21,14 +21,21 @@ Templates bleiben unberührt. Das Testprojekt heißt **ENAF_E2E_NovaTech**, dami
 | E6a | TEST · H6 Auswertung (x automatisch, `enaf_eval_passwords=["cisco"]`) | 94,5/95: nur „Banner fehlt“ – H4 überspringt Banner im `^C`-Format |
 | E6b | H4 Version `banner` (`enaf_fail_on_error=false`), danach TEST · H6 Auswertung | 95/95 → Sehr gut (1), x = 5 erkannt |
 | E7 | TEST · Neue Aufgabe aus Musterlösung (`aufgabe_parameter=x=5`, Muster `172.31.x.,10.11.x.,10.12.x.,10.13.x.`) | Selbsttest 100 %, Dateien unter `C:\ENAF\Aufgaben\klasse1_e2e_novatech\` |
-| E8 | TEST · E2E Fehler einspielen (H4 Version `fehler`, `enaf_enable_password=cisco`) + VPCS `fehler` | Fehler gesetzt |
-| E9 | TEST · Abgabe & Auswertung (`enaf_abgabe_sichern=true`) | H3-Sicherung ok; H6: genau die eingebauten Fehler mit Diagnose |
+| E8 | TEST · E2E Fehler einspielen (H4 Version `fehler`, `enaf_enable_password=cisco`, `enaf_fail_on_error=false`) + VPCS `fehler` | Fehler gesetzt (H4 meldet die `no …`-Zeilen als Abweichung) |
+| E9 | TEST · Abgabe & Auswertung (`enaf_abgabe_sichern=true`, dann Standard `false`) | H3-Sicherung ok; H6: genau die eingebauten Fehler mit Diagnose |
 | E10 | TEST · H6 Selbstkontrolle | ohne Punkte, Feedback-Seite am PC |
-| E11 | H2 Topologie entfernen (`gns3topo_project_name=ENAF_E2E_NovaTech`) | Testprojekt gelöscht |
+| E11 | TEST · E2E Topologie entfernen (H2) | Testprojekt gelöscht |
+| E12 | GNS3 Discover | Endzustand wie vor dem Test |
 
-Eingebaute Fehler (E8, gleich wie `tests/unit/fixtures.py`): R-ZENTRALE Gi0/1 `.33` statt `.34`, Gi0/2 `shutdown`,
-Route mit Netz `.0` statt `.128`, R-PROVIDER Route in privates Netz, SW-EMPFANG ohne Default-Gateway und mit
-`enable password` statt `enable secret`, Laptop-Entwicklung `.1` statt `.129`.
+Eingebaute Fehler (E8): R-ZENTRALE Gi0/2 `shutdown` und Route mit Netz `.0` statt `.128`, R-PROVIDER Route in ein
+privates Netz, SW-EMPFANG ohne Default-Gateway und mit `enable password` statt `enable secret`, Laptop-Entwicklung
+`.1/24` statt `.129/25`. Nicht am echten Gerät: R-ZENTRALE Gi0/1 mit der Adresse des Nachbarn (`.33`) – IOSv übernimmt
+das nicht; dieses Fehlerbild ist nur mit Testdaten (`tests/unit/fixtures.py`) abgedeckt.
+
+Vor längeren Läufen: **TEST · E2E PC wach halten (90 min)** starten – der UCS-Client geht sonst nach 15 min ohne
+Benutzereingabe in den Standby (auch mitten in einem Lauf). Ursache prüfen: **TEST · E2E Client-Diagnose**.
+
+Ergebnis des Durchlaufs am 12.11.2026: `docs/Testmatrix.md`, Teil E (Semaphore-Tasks #46–#72).
 
 Konsolen-Passwort: Die NovaTech-Angabe gibt keine Passwörter vor, daher steht im Schema kein `zugang.passwoerter`.
 Im Test wird `enaf_eval_passwords=["cisco"]` als Extra-Variable mitgegeben (im Betrieb: `zugang.passwoerter` im

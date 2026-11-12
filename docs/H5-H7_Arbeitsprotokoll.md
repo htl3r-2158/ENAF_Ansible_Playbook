@@ -239,3 +239,41 @@ Desktop am Entwicklungs-PC nicht startet und GitHub-Windows-Runner keine Linux-C
   selbst nicht mehr (Netzwerk/VPN) → nachholen, dann PR mergen.
 - TEST-Templates der Workflows in der Team-Semaphore anlegen (geht, sobald der Server erreichbar ist).
 - Abhängigkeiten an das Team: `docs/Abhaengigkeiten_Team.md`.
+
+---
+
+## 7. Auftrag 2 (12.11.2026): Ende-zu-Ende-Test, einfaches Anlegen von Aufgaben, Handbuch
+
+### 7.1 Neue Aufgaben einfach anlegen – Überlegungen
+- **Wer legt Aufgaben an?** Lehrende, ohne Programmier- oder Git-Kenntnisse. Händisch YAML schreiben ist fehleranfällig.
+- **Bester Weg: „Musterlösung erfassen“.** Die Lehrkraft löst die Topologie einmal in GNS3; ENAF liest Projekt und
+  Geräte aus und erzeugt Topologie **und** Bewertungsschema. Der Selbsttest garantiert, dass die Musterlösung 100 %
+  ergibt. So entsteht in Minuten ein vollständiges Schema (NovaTech: 111 Prüfpunkte).
+- **Topologie** wird mit Henrys `tools/gns3_to_yaml.py` erzeugt (Wiederverwendung statt zweitem Format);
+  die `.gns3`-Datei kommt über die GNS3-Controller-API (`/v2/projects/<id>/files/<datei>`), funktioniert damit
+  auch mit entfernter GNS3-VM.
+- **Format: YAML + JSON-Schema.** YAML erlaubt Kommentare und mehrzeilige Begründungen und ist das Format von
+  Ansible und H2. JSON hätte keine Kommentare; Excel/CSV passt nicht zu verschachtelten Checks. Das JSON-Schema
+  macht YAML streng (VS Code: Autovervollständigung, Tippfehler werden sofort markiert; gleiche Prüfung in CLI,
+  Semaphore-Template und CI). Der eingebaute Validator kommt ohne Zusatzpakete aus.
+- **Ping-Matrix aus der Musterlösung:** Erwartete Erreichbarkeit = Ergebnis in der Lösung. Erkannt beim Testen:
+  „nicht erreichbar“ würde ein unkonfiguriertes Netz belohnen → nur Feedback (0 Punkte). Daraus allgemein das neue
+  Feld **`voraussetzung`** (z. B. Provider-Check zählt erst mit konfiguriertem Provider) → unkonfiguriert = 0 Punkte.
+- **Werkseinstellungen** (`spanning-tree mode pvst`, `vlan internal allocation policy`) werden nicht bewertet.
+- **Regex lesbar halten:** eigene Maskierung nur echter Sonderzeichen statt `re.escape` (das auch Leerzeichen maskiert).
+
+### 7.2 Umgesetzt
+`playbooks/enaf_aufgabe_erfassen.yml` (Template „Neue Aufgabe aus Musterlösung“), `roles/enaf_eval/filter_plugins/enaf_aufgabe.py`
+(Generator), `playbooks/enaf_aufgaben_pruefen.yml` (Template „Aufgaben prüfen“), `tools/enaf_aufgabe.py`
+(neu/topologie/aus-loesung/pruefen/bewerten), `schemas/enaf-bewertung.schema.json`, Reiter „Aufgaben“,
+Sammler mit Projektdatei und `show`-Befehlen für alle IOS-Geräte, VPCS-DHCP-Erkennung, CI-Schritte.
+
+### 7.3 Ende-zu-Ende-Test
+- Vorbereitet: `tests/e2e/` (Musterlösung und Fehlervariante im H3/H4-Format, VPCS-Testskript, Ablauf E1–E11).
+  H4 wird mit `enaf_backup_root` aus dem Repository gespeist → am Server wird nichts abgelegt.
+- **Blockiert:** Die FortiClient-VPN-Verbindung des Entwicklungs-PCs war getrennt; Semaphore-Server und UCS-Client
+  waren nicht erreichbar. Teil E der Testmatrix ist daher OFFEN.
+
+### 7.4 Ergebnisse
+- 34 Unit-Tests, 2 Integrationstests (PowerShell 5.1 lokal, PowerShell 7 in CI), alle CI-Läufe grün.
+- `docs/Testmatrix.md` (alle Testfälle mit Nachweis), `docs/ENAF_Handbuch.md` (Funktionsweise und Anwendung).

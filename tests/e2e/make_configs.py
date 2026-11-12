@@ -1,35 +1,95 @@
 # -*- coding: utf-8 -*-
 """Erzeugt die Router-/Switch-Konfigurationen fuer den Ende-zu-Ende-Test (NovaTech, Katalognummer x).
 
-Ablage im Format der H4-Sicherung (gns3_config_restore.yml):
+Ablage im Format der H3-Sicherung (show running-config), wie sie H4 (gns3_config_restore.yml) erwartet:
   tests/e2e/loesung/<quelle>/<projekt>/latest/<geraet>.cfg   Musterloesung
   tests/e2e/loesung/<quelle>/<projekt>/fehler/<geraet>.cfg   typische Schuelerfehler (Merge auf die Loesung)
+  tests/e2e/loesung/<quelle>/<projekt>/banner/<geraet>.cfg   nur das MOTD-Banner (H4 ueberspringt ^C-Banner)
+Wie in einer echten Sicherung stehen die Passwoerter verschluesselt drin (enable secret 5, password 7),
+damit die H4-Kontrolle (show running-config gegen Sicherung) ohne Abweichung durchlaeuft.
 Uebungspasswort aller Geraete: cisco (nur Testumgebung).
 
   python3 tests/e2e/make_configs.py [--x 5] [--projekt ENAF_E2E_NovaTech]
 """
 import argparse
+import hashlib
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PASSWORT = 'cisco'          # Uebungspasswort (nur Testumgebung)
+SALT = 'mERr'               # fester Salt -> reproduzierbare Dateien
+BANNER = 'Zutritt nur fuer Befugte!'
+_ITOA64 = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+_XLAT7 = 'dsfd;kfoA,.iyewrkldJKDHSUBsgvca69834ncxv9873254k;fg87'
+
+
+def md5_crypt(pw, salt):
+    """MD5-crypt ($1$) wie "enable secret 5" (gleich wie openssl passwd -1)."""
+    pw, salt, magic = pw.encode(), salt.encode()[:8], b'$1$'
+    ctx = hashlib.md5(pw + magic + salt)
+    alt = hashlib.md5(pw + salt + pw).digest()
+    for left in range(len(pw), 0, -16):
+        ctx.update(alt[:min(16, left)])
+    i = len(pw)
+    while i:
+        ctx.update(b'\x00' if i & 1 else pw[:1])
+        i >>= 1
+    final = ctx.digest()
+    for i in range(1000):
+        c = hashlib.md5()
+        c.update(pw if i & 1 else final)
+        if i % 3:
+            c.update(salt)
+        if i % 7:
+            c.update(pw)
+        c.update(final if i & 1 else pw)
+        final = c.digest()
+
+    def to64(v, n):
+        out = ''
+        for _ in range(n):
+            out += _ITOA64[v & 0x3f]
+            v >>= 6
+        return out
+    f = final
+    enc = ''.join(to64((f[a] << 16) | (f[b] << 8) | f[c], 4)
+                  for a, b, c in ((0, 6, 12), (1, 7, 13), (2, 8, 14), (3, 9, 15), (4, 10, 5))) + to64(f[11], 2)
+    return '$1$%s$%s' % (salt.decode(), enc)
+
+
+def type7(pw, seed=8):
+    """Cisco-Typ-7-Verschluesselung (service password-encryption)."""
+    return '%02d' % seed + ''.join('%02X' % (ord(ch) ^ ord(_XLAT7[(seed + i) % len(_XLAT7)])) for i, ch in enumerate(pw))
+
+
+def header(lines):
+    body = '\n'.join(lines) + '\n'
+    return ['Building configuration...', '', 'Current configuration : %d bytes' % len(body), '!'] + lines
 
 
 def base(name):
     return [
-        'hostname %s' % name,
-        'enable secret cisco',
+        'version 15.9',
         'service password-encryption',
+        '!',
+        'hostname %s' % name,
+        '!',
+        'enable secret 5 %s' % md5_crypt(PASSWORT, SALT),
+        '!',
         'no ip domain lookup',
-        'banner motd #Zutritt nur fuer Befugte!#',
+        '!',
     ]
 
 
 def lines_tail():
-    return ['line con 0', ' password cisco', ' login', 'line vty 0 4', ' password cisco', ' login', 'end']
+    pw7 = type7(PASSWORT)
+    return ['!', 'banner motd ^C%s^C' % BANNER, '!',
+            'line con 0', ' password 7 %s' % pw7, ' login',
+            'line vty 0 4', ' password 7 %s' % pw7, ' login', '!', 'end']
 
 
 def iface(name, ip, mask):
-    return ['interface %s' % name, ' ip address %s %s' % (ip, mask), ' no shutdown']
+    return ['interface %s' % name, ' ip address %s %s' % (ip, mask), '!']
 
 
 def loesung(x):
@@ -58,20 +118,28 @@ def loesung(x):
         'SW-ENTWICKLUNG': iface('Vlan1', '10.12.%s.253' % X, '255.255.255.128') + ['ip default-gateway 10.12.%s.254' % X],
         'SW-VERWALTUNG': iface('Vlan1', '10.13.%s.253' % X, '255.255.255.224') + ['ip default-gateway 10.13.%s.254' % X],
     }
-    return dict((n, base(n) + body + lines_tail()) for n, body in cfg.items())
+    return dict((n, header(base(n) + body + lines_tail())) for n, body in cfg.items())
 
 
 def fehler(x):
-    """Gleiche Fehler wie tests/unit/fixtures.py novatech_broken() - werden auf die Loesung gemergt."""
+    """Gleiche Fehler wie tests/unit/fixtures.py novatech_broken() - werden auf die Loesung gemergt
+    (deshalb mit "no ..."-Zeilen; die H4-Kontrolle meldet diese als Abweichung -> enaf_fail_on_error=false)."""
     X = str(x)
-    return {
+    cfg = {
         'R-ZENTRALE': ['interface GigabitEthernet0/1', ' ip address 172.31.%s.33 255.255.255.252' % X,
                        'interface GigabitEthernet0/2', ' shutdown',
                        'no ip route 10.12.%s.128 255.255.255.128 172.31.%s.37' % (X, X),
                        'ip route 10.12.%s.0 255.255.255.128 172.31.%s.37' % (X, X), 'end'],
         'R-PROVIDER': ['ip route 10.0.0.0 255.0.0.0 81.217.64.46', 'end'],
-        'SW-EMPFANG': ['no ip default-gateway', 'no enable secret', 'enable password cisco', 'end'],
+        'SW-EMPFANG': ['no ip default-gateway', 'no enable secret', 'enable password %s' % PASSWORT, 'end'],
     }
+    return dict((n, header(lines)) for n, lines in cfg.items())
+
+
+def banner(x):
+    """H4 ueberspringt Banner im show-run-Format (^C ... ^C). Fuer den Test wird das Banner deshalb
+    als eigene "Version" mit #-Trennzeichen nachgezogen (H4-Kontrolle meldet die Zeile als Abweichung)."""
+    return dict((n, header(['banner motd #%s#' % BANNER, 'end'])) for n in loesung(x))
 
 
 VPCS_LOESUNG = {
@@ -91,7 +159,9 @@ def main():
     ap.add_argument('--quelle', default='novatech_x5')
     a = ap.parse_args()
     root = os.path.join(HERE, 'loesung', a.quelle, a.projekt)
-    for version, data in (('latest', loesung(a.x)), ('fehler', fehler(a.x))):
+    assert md5_crypt('cisco', 'mERr') == '$1$mERr$hx5rVt7rPNoS4wqbXKX7m0'   # Referenz: openssl passwd -1
+    assert type7('cisco') == '0822455D0A16'
+    for version, data in (('latest', loesung(a.x)), ('fehler', fehler(a.x)), ('banner', banner(a.x))):
         d = os.path.join(root, version)
         os.makedirs(d, exist_ok=True)
         for name, lines in data.items():

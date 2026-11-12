@@ -60,6 +60,30 @@ class TestStateCheck(unittest.TestCase):
             E.check_state(st)
 
 
+class TestPreconditionPerDevice(unittest.TestCase):
+    """E4 (Task #55): 2,5 Gratispunkte im unkonfigurierten Netz - IOSv hat "no ip domain lookup" ab Werk."""
+
+    def test_factory_default_counts_only_on_configured_device(self):
+        rubric = E.enaf_eval_render(load('evaluation/klasse1/plf_vorbereitung_novatech.yml'), {'x': 5})
+        st = F.novatech_solution(5)
+        for name, d in st['devices'].items():
+            if name.startswith('R-') and name != 'R-PROVIDER':
+                d['config'] = 'Building configuration...\nhostname Router\n!\nno ip domain lookup\n!\nend\n'
+        res = E.enaf_evaluate(st, rubric)
+        dl = dict((i['geraet'], i) for c in res['kategorien'] for i in c['items'] if i['check'] == 'domain_lookup')
+        self.assertTrue(dl['R-PROVIDER']['ok'])
+        self.assertTrue(dl['SW-EMPFANG']['ok'])
+        self.assertFalse(dl['R-ZENTRALE']['ok'])
+        self.assertEqual(dl['R-ZENTRALE']['punkte'], 0)
+        self.assertIn('auf diesem Gerät', dl['R-ZENTRALE']['diagnose'])
+
+    def test_generator_adds_precondition(self):
+        import enaf_aufgabe as A
+        rubric = A.enaf_aufgabe_bewertung(F.novatech_solution(5))
+        dl = [c for k in rubric['kategorien'] for c in k['checks'] if c['id'] == 'domain_lookup']
+        self.assertEqual(dl[0].get('voraussetzung'), 'hostname')
+
+
 def _win_powershell_tasks(obj):
     if isinstance(obj, dict):
         if 'ansible.windows.win_powershell' in obj:

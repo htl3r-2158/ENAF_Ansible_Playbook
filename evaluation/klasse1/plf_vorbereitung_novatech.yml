@@ -129,6 +129,7 @@ kategorien:
         punkte: 0.5
         muss: '^no ip domain[- ]lookup'
         erwartet_text: no ip domain-lookup
+        voraussetzung: hostname   # IOSv hat die Zeile ab Werk - zaehlt nur auf bearbeiteten Geraeten
         warum: >-
           Bei einem Tippfehler im Exec-Modus versucht der Router sonst, das Wort per DNS als Hostnamen
           aufzulösen, und blockiert die Konsole für bis zu einer halben Minute.

@@ -316,9 +316,12 @@ def _grund(b, parsed, names):
             b.add('grund', {'id': 'spe', 'titel': 'Passwörter verschlüsselt', 'typ': 'config', 'geraete': devs,
                             'muss': '^service password-encryption', 'warum': WARUM['spe']})
         elif key == 'domain_lookup':
-            b.add('grund', {'id': 'domain_lookup', 'titel': 'no ip domain-lookup', 'typ': 'config', 'geraete': devs,
-                            'muss': '^no ip domain[- ]lookup', 'erwartet_text': 'no ip domain-lookup',
-                            'warum': WARUM['domain_lookup']})
+            chk = {'id': 'domain_lookup', 'titel': 'no ip domain-lookup', 'typ': 'config', 'geraete': devs,
+                   'muss': '^no ip domain[- ]lookup', 'erwartet_text': 'no ip domain-lookup',
+                   'warum': WARUM['domain_lookup']}
+            if set(devs) <= set(feats.get('hostname', [])):
+                chk['voraussetzung'] = 'hostname'   # IOSv hat die Zeile ab Werk -> keine Gratispunkte
+            b.add('grund', chk)
 
 
 def _interfaces(b, dev, p, role):

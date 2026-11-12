@@ -842,24 +842,31 @@ def _device_problem(dev, st, kind):
 
 
 def _apply_preconditions(categories):
-    """voraussetzung: <check-id> - Punkte nur, wenn jener Check auf allen Geraeten erfuellt ist.
-    Verhindert Gratispunkte fuer "Abwesenheits"-Checks (z. B. keine Route) in einem unkonfigurierten Netz."""
-    status = {}
+    """voraussetzung: <check-id> - Punkte nur, wenn jener Check erfuellt ist: auf DEMSELBEN Geraet, wenn der
+    Check dieses Geraet prueft, sonst auf allen Geraeten.
+    Verhindert Gratispunkte in einem unkonfigurierten Netz: "Abwesenheits"-Checks (z. B. keine Route) und
+    Werkseinstellungen (IOSv 15.9 hat "no ip domain lookup" schon ab Werk - gefunden im E2E-Test am UCS-Client)."""
+    per_dev, overall = {}, {}
     for cat in categories:
         for it in cat['items']:
-            prev = status.get(it['check'])
-            status[it['check']] = (prev is None or prev[0]) and it['ok'], it['titel']
+            key = (it['check'], it['geraet'])
+            per_dev[key] = per_dev.get(key, True) and it['ok']
+            prev = overall.get(it['check'])
+            overall[it['check']] = ((prev is None or prev[0]) and it['ok'], it['titel'])
     for cat in categories:
         for it in cat['items']:
             pre = it.get('voraussetzung')
             if not pre or not it['ok']:
                 continue
-            ok, titel = status.get(pre, (False, pre))
+            ok, titel = overall.get(pre, (False, pre))
+            key = (pre, it['geraet'])
+            if key in per_dev:
+                ok = per_dev[key]
             if not ok:
                 it['ok'] = False
                 it['punkte'] = 0.0
                 it['diagnose'] = '; '.join([d for d in [it['diagnose']] if d] + [
-                    'zählt erst, wenn "%s" erfüllt ist' % titel])
+                    'zählt erst, wenn "%s"%s erfüllt ist' % (titel, ' auf diesem Gerät' if key in per_dev else '')])
 
 
 def _grade(percent, scale):

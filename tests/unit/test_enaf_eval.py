@@ -139,9 +139,11 @@ class TestNovaTech(unittest.TestCase):
 
     def test_unconfigured_gets_no_free_points(self):
         st = F.novatech_solution(5)
-        for d in st['devices'].values():
+        for name, d in st['devices'].items():
             if d['kind'] == 'ios':
-                d['config'] = '\n'.join(['Building configuration...', 'hostname Router', '!', 'end', ''])
+                # wie am UCS-Client (E4, Task #55): IOSv-Router haben "no ip domain lookup" ab Werk
+                d['config'] = '\n'.join(['Building configuration...', 'hostname Router', '!'] +
+                                        (['no ip domain lookup', '!'] if name.startswith('R-') else []) + ['end', ''])
             else:
                 d['show_ip'] = '\n'.join(['NAME        : PC1[1]', 'IP/MASK     : 0.0.0.0/0', 'GATEWAY     : 0.0.0.0',
                                           'DNS         : ', ''])

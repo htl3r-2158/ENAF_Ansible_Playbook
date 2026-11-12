@@ -25,7 +25,7 @@ def enums():
     return out
 
 
-def current(views=('Unterricht', 'Auswertung', 'Konfigurationen', 'Einrichtung', 'Server'), templates=()):
+def current(views=tuple(CONFIG['ansichten']), templates=()):
     return {
         'views': [{'id': i + 10, 'title': t, 'position': i + 1} for i, t in enumerate(views)],
         'templates': list(templates),
@@ -121,7 +121,7 @@ class TestPlan(unittest.TestCase):
         act = [a for a in plan['actions'] if a['method'] == 'PUT']
         self.assertEqual(len(act), 1)
         body = act[0]['body']
-        self.assertEqual(body['view_id'], 12)                      # Reiter "Konfigurationen"
+        self.assertEqual(body['view_id'], 10 + CONFIG['ansichten'].index('Konfigurationen'))
         self.assertEqual(body['playbook'], team['playbook'])        # sonst nichts veraendert
         self.assertEqual(body['survey_vars'], team['survey_vars'])
         off = S.enaf_sem_plan(CONFIG, cur, enums(), OPT)

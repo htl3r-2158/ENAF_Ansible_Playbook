@@ -230,13 +230,15 @@ def parse_ip_brief(text):
 
 def parse_vpcs(text):
     """VPCS 'show ip' -> {'ip':..., 'prefix':..., 'gateway':..., 'dns':...}"""
-    res = {'ip': None, 'prefix': None, 'gateway': None, 'dns': None, 'name': None}
+    res = {'ip': None, 'prefix': None, 'gateway': None, 'dns': None, 'name': None, 'dhcp': False}
     for line in (text or '').replace('\r', '').split('\n'):
         m = re.match(r'^\s*([A-Z/: ]+?)\s*:\s*(.*?)\s*$', line)
         if not m:
             continue
         key, val = m.group(1).strip(), m.group(2).strip()
-        if key == 'NAME':
+        if key.startswith('DHCP SERVER') and val and val != '0.0.0.0':
+            res['dhcp'] = True
+        elif key == 'NAME':
             res['name'] = re.sub(r'\[\d+\]$', '', val)
         elif key == 'IP/MASK' and '/' in val:
             ip, pre = val.split('/', 1)

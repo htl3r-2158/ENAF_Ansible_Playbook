@@ -1,14 +1,61 @@
-# ENAF – Bewertungsschemata (Ziel H6/O4)
+# ENAF – Aufgaben und Bewertungsschemata (Ziel H6/O4/H7)
 
-Ein Bewertungsschema beschreibt, **was** an einer Lerntopologie geprüft wird, **wie viele Punkte** es gibt
-und **warum** etwas falsch ist. Programmieren ist dafür nicht nötig.
+Eine **Aufgabe** besteht aus zwei Dateien mit gleichem Namen:
 
+| Datei | Inhalt | wird verwendet von |
+|---|---|---|
+| `topologies/<klasse>/<name>.yml` | Geräte, Kabel, Texte der Angabe (Format von H2) | „Unterricht starten“ (Aufbau in GNS3) |
+| `evaluation/<klasse>/<name>.yml` | **was** geprüft wird, **wie viele Punkte**, **warum** etwas falsch ist | „Abgabe & Auswertung“ |
+| `evaluation/<klasse>/<name>.loesung.json` (optional) | Musterlösung (Passwörter maskiert) | automatische Prüfung: Schema muss die Lösung mit 100 % bewerten |
+
+## Neue Aufgabe anlegen – drei Wege
+
+**1. Aus der Musterlösung (empfohlen, ohne Kommandozeile)**
+1. Topologie in GNS3 bauen (Geräte, Kabel, Angabe-Texte) und **einmal selbst lösen**. Projekt offen, Geräte gestartet.
+2. Semaphore → Reiter **Aufgaben** → **Neue Aufgabe aus Musterlösung**: PC, GNS3-Projekt, Klasse, Name angeben.
+   Hat die Angabe eine Katalognummer: „Parameter“ `x=5` (Wert in deiner Lösung) und „Adressteile“
+   `172.31.x.,10.11.x.` – dann wird die Nummer im Schema durch `{{ x }}` ersetzt und bei Schülern automatisch erkannt.
+3. Am PC liegen unter `C:\ENAF\Aufgaben\<klasse>_<name>\` die fertigen Dateien + `LIESMICH.txt`.
+   Der Lauf hat bereits geprüft, dass das Schema deine Lösung mit **100 %** bewertet.
+4. `bewertung.yml` durchsehen (Punkte, Texte, unwichtige Checks löschen) und im GitHub-Repository hochladen
+   (*Add file → Upload files*, Zielordner laut `LIESMICH.txt`).
+5. Semaphore → **Aufgaben prüfen** (findet Tippfehler) → **ENAF Semaphore einrichten** (Aufgabe erscheint in den Auswahllisten).
+
+Erzeugt werden Checks für: Hostname/enable secret/Konsole/VTY/Banner/Passwort-Verschlüsselung/domain-lookup,
+alle Interface-Adressen (inkl. Subinterfaces, SVIs), Switchport-/Trunk-/Encapsulation-/Helper-/ACL-Zeilen je Interface,
+statische Routen, Default-Gateway, OSPF/RIP/EIGRP/BGP-Abschnitte, DHCP-Pools und excluded-address, ACLs, NAT,
+VLANs (`show vlan brief`), EtherChannel, VTP, Endgeräte (feste IP oder DHCP-Netz) und eine **Ping-Matrix**:
+Was in der Musterlösung erreichbar ist, muss erreichbar sein. Was dort *nicht* erreichbar ist, wird nur als Feedback
+geprüft (0 Punkte) – sonst bekäme ein unkonfiguriertes Netz Punkte. Werkseinstellungen (z. B. `spanning-tree mode pvst`)
+werden nicht bewertet.
+
+**2. Per Kommandozeile** (Python 3 + PyYAML): `python3 tools/enaf_aufgabe.py --help`
+```
+python3 tools/enaf_aufgabe.py topologie Projekt.gns3project --ziel klasse2/vlan_grundlagen
+python3 tools/enaf_aufgabe.py aus-loesung loesung.json --ziel klasse2/vlan_grundlagen --param x=5 --muster 10.1.x.
+python3 tools/enaf_aufgabe.py pruefen                      # alle Schemata, Exit-Code 1 bei Fehlern
+python3 tools/enaf_aufgabe.py bewerten evaluation/klasse2/vlan_grundlagen.yml zustand.json --html bericht.html
+```
+
+**3. Von Hand**: `python3 tools/enaf_aufgabe.py neu klasse2/vlan_grundlagen` legt eine kommentierte Vorlage an
+(Gerätenamen aus der Topologie). Das Format steht unten.
+
+## Warum YAML?
+Bewertungsschemata sind **YAML** mit einem **JSON-Schema** (`schemas/enaf-bewertung.schema.json`):
+- YAML erlaubt Kommentare und mehrzeilige Texte (die „warum“-Begründungen), ist ohne Klammer-/Anführungszeichen-Ballast
+  lesbar und ist bereits das Format von Ansible und der H2-Topologien – eine Sprache für alles.
+- JSON wäre gleichwertig maschinenlesbar, aber ohne Kommentare und fehleranfälliger beim Tippen. Excel/CSV passt nicht
+  zu verschachtelten Checks (Listen von Bedingungen, Geräte-Gruppen).
+- Das JSON-Schema macht YAML trotzdem „streng“: VS Code (Erweiterung *YAML* von Red Hat) zeigt dank der ersten Zeile
+  `# yaml-language-server: $schema=...` Autovervollständigung und unterstreicht Tippfehler (`punkt:` statt `punkte:`)
+  sofort. Dieselbe Prüfung läuft in `tools/enaf_aufgabe.py pruefen`, im Template „Aufgaben prüfen“ und in der CI.
+
+## Regeln
 - Ablage: `evaluation/<klasse>/<topologie>.yml` – **gleicher Name** wie die H2-Datei unter `topologies/`
   (z. B. `evaluation/klasse1/plf_vorbereitung_novatech.yml`). Dann prüft die Auswertung zusätzlich
   automatisch, ob alle Geräte und Kabel laut Topologie vorhanden sind.
 - Nach dem Commit erscheint das Schema in Semaphore in der Auswahlliste (Template „ENAF Semaphore einrichten“).
-- Prüfen ohne Router: `python -m unittest discover -s tests/unit` (lädt jedes Schema einmal leer durch).
-  Die Datei hier darf **keine** `.yml` außer Schemata enthalten (diese README ist `.md`).
+- Im Ordner `evaluation/` sind nur Schemata `.yml` erlaubt (diese README ist `.md`, Musterlösungen `.loesung.json`).
 
 ## Aufbau
 

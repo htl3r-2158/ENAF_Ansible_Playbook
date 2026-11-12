@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
 # ENAF Ziel-H6/O4 - Bewertungsschema zur Topologie topologies/klasse1/plf_vorbereitung_novatech.yml
 # Format: siehe evaluation/README.md
 #

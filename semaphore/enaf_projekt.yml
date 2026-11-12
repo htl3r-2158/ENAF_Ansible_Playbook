@@ -12,6 +12,7 @@ projekt: ENAF
 ansichten:
   - Unterricht
   - Auswertung
+  - Aufgaben
   - Konfigurationen
   - Einrichtung
   - Server
@@ -79,6 +80,35 @@ templates:
     survey:
       - {name: topologie, titel: Aufgabe, typ: enum, werte: "@auswertungen", pflicht: true}
       - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)"}
+
+  # ------------------------------------------------------------------ Aufgaben (Lehrende)
+  - name: Neue Aufgabe aus Musterlösung
+    ansicht: Aufgaben
+    playbook: playbooks/enaf_aufgabe_erfassen.yml
+    beschreibung: >-
+      Topologie in GNS3 bauen und einmal loesen, dann hier starten: erzeugt Topologie-Datei und Bewertungsschema
+      (Selbsttest: Musterloesung = 100 %). Ablage am PC unter C:\ENAF\Aufgaben, Anleitung in LIESMICH.txt.
+    survey:
+      - {name: enaf_pcs, titel: PC mit der gelösten Topologie, pflicht: true, beschreibung: "Inventory-Name, z. B. win-client"}
+      - {name: aufgabe_projekt, titel: GNS3-Projekt (geöffnet, Geräte gestartet), pflicht: true}
+      - name: aufgabe_klasse
+        titel: Klasse
+        typ: enum
+        pflicht: true
+        werte: [{name: Klasse 1, value: klasse1}, {name: Klasse 2, value: klasse2}, {name: Klasse 3, value: klasse3},
+                {name: Klasse 4, value: klasse4}, {name: Klasse 5, value: klasse5}]
+      - {name: aufgabe_name, titel: Name der Aufgabe, pflicht: true, beschreibung: "klein, ohne Leerzeichen, z. B. vlan_grundlagen"}
+      - {name: aufgabe_beschreibung, titel: Kurzbeschreibung (für die Auswahlliste)}
+      - {name: aufgabe_parameter, titel: Parameter in der Musterlösung (optional), beschreibung: "z. B. x=5 (Katalognummer)"}
+      - {name: aufgabe_muster, titel: Adressteile mit Parameter (optional), beschreibung: "z. B. 172.31.x.,10.11.x."}
+      - {name: aufgabe_passwoerter, titel: Übungspasswörter laut Angabe (optional), typ: secret, beschreibung: "kommagetrennt, z. B. cisco,class"}
+
+  - name: Aufgaben prüfen
+    ansicht: Aufgaben
+    playbook: playbooks/enaf_aufgaben_pruefen.yml
+    inventory: server
+    beschreibung: >-
+      Prueft alle Bewertungsschemata im Repository (Format, Regex, Geraetenamen, Musterloesung = 100 %). Aendert nichts.
 
   # ------------------------------------------------------------------ Server
   - name: ENAF Semaphore einrichten

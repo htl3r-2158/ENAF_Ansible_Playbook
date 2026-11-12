@@ -173,6 +173,45 @@ def build_links(nodes, topology_file):
     return links
 
 
+IMAGES = {'iosv': 'vios-adventerprisek9-m.spa.159-3.m6.qcow2',
+          'iosvl2': 'vios_l2-adventerprisek9-m.ssa.high_iron_20200929.qcow2'}
+
+
+def build_project_file(nodes, links, topology_file, name):
+    """.gns3-Projektdatei wie GNS3 2.2 sie schreibt (Teilmenge, die tools/gns3_to_yaml.py braucht)."""
+    import yaml
+    topo = {}
+    if topology_file and os.path.exists(topology_file):
+        with open(topology_file, encoding='utf-8') as fh:
+            topo = yaml.safe_load(fh)
+    meta = dict((n['name'], n) for n in topo.get('nodes', []))
+    out_nodes = []
+    for n in nodes:
+        t = meta.get(n['name'], {})
+        typ = t.get('type') or ('vpcs' if n['node_type'] == 'vpcs' else 'iosv')
+        e = {'node_id': n['node_id'], 'name': n['name'], 'x': t.get('x', 0), 'y': t.get('y', 0), 'z': 1,
+             'symbol': t.get('symbol', ''), 'compute_id': 'vm',
+             'label': {'x': (t.get('label') or {}).get('x', 0), 'y': (t.get('label') or {}).get('y', -25),
+                       'text': n['name'], 'rotation': 0,
+                       'style': topo.get('node_label_style', 'font-family: TypeWriter;font-size: 10.0;')}}
+        if n['node_type'] == 'qemu':
+            e.update({'node_type': 'qemu', 'port_name_format': 'Gi0/{0}' if typ == 'iosv' else 'Gi{1}/{0}',
+                      'port_segment_size': 0 if typ == 'iosv' else 4,
+                      'properties': {'hda_disk_image': IMAGES.get(typ, IMAGES['iosv']),
+                                     'adapters': 4 if typ == 'iosv' else 8}})
+        elif n['node_type'] == 'ethernet_switch':
+            e.update({'node_type': 'ethernet_switch', 'properties': {'ports_mapping': [
+                {'name': 'Ethernet%d' % k, 'port_number': k, 'type': 'access', 'vlan': 1} for k in range(8)]}})
+        else:
+            e.update({'node_type': n['node_type'], 'properties': {}})
+        out_nodes.append(e)
+    return json.dumps({'name': name, 'project_id': PROJECT_ID, 'type': 'topology', 'revision': 9, 'version': '2.2.61',
+                       'scene_width': topo.get('project', {}).get('scene_width', 2000),
+                       'scene_height': topo.get('project', {}).get('scene_height', 1000),
+                       'topology': {'nodes': out_nodes, 'links': [dict(l, link_style={}) for l in links],
+                                    'drawings': [], 'computes': []}})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=38080)
@@ -209,6 +248,7 @@ def main():
                   'ports': [{'name': 'Ethernet%d' % k, 'short_name': 'e%d' % k, 'adapter_number': 0, 'port_number': k}
                             for k in range(8)]})
     links = build_links(nodes, a.topology)
+    project_file = build_project_file(nodes, links, a.topology, 'PLF_Vorbereitung_NovaTech')
 
     class Api(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -217,12 +257,21 @@ def main():
         def do_GET(self):
             p = self.path
             if p == '/v2/projects':
-                body = [{'name': 'PLF_Vorbereitung_NovaTech', 'project_id': PROJECT_ID, 'status': 'opened'},
+                body = [{'name': 'PLF_Vorbereitung_NovaTech', 'project_id': PROJECT_ID, 'status': 'opened',
+                         'filename': 'PLF_Vorbereitung_NovaTech.gns3'},
                         {'name': 'Anderes', 'project_id': 'x', 'status': 'closed'}]
             elif p == '/v2/projects/%s/nodes' % PROJECT_ID:
                 body = nodes
             elif p == '/v2/projects/%s/links' % PROJECT_ID:
                 body = links
+            elif p == '/v2/projects/%s/files/PLF_Vorbereitung_NovaTech.gns3' % PROJECT_ID:
+                data = project_file.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             elif p == '/_log':          # nur Simulator: alle empfangenen Konsolenbefehle
                 body = LOG
             else:

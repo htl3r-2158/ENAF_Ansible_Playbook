@@ -11,14 +11,15 @@
 param(
     [string]$ProjectName = '',
     [string]$DevicesJson = '[]',          # Geraetenamen; leer = alle Cisco-/VPCS-Geraete
-    [string]$CommandsJson = '{}',         # {"SW0": ["show vlan brief"]}
+    [string]$CommandsJson = '{}',         # {"SW0": ["show vlan brief"]}, "*" = fuer alle IOS-Geraete
     [string]$PingsJson = '{}',            # {"PC-Empfang": ["10.12.5.129"]}
     [string]$PasswordsJson = '[]',        # Kandidaten fuer Konsolen-/enable-Passwort
     [bool]$CollectConfig = $true,
     [int]$TimeoutSec = 90,
     [int]$Parallel = 6,
     [string]$IniGlob = 'C:\Users\*\AppData\Roaming\GNS3\2.2\gns3_server.ini',
-    [string]$ControllerUrl = ''           # nur fuer Tests / zentralen GNS3-Server, sonst aus der ini
+    [string]$ControllerUrl = '',          # nur fuer Tests / zentralen GNS3-Server, sonst aus der ini
+    [bool]$IncludeProjectFile = $false    # .gns3-Projektdatei mitliefern (Aufgabe aus Musterloesung erfassen)
 )
 $ErrorActionPreference = 'Stop'
 if ($Ansible) { $Ansible.Changed = $false }
@@ -87,6 +88,12 @@ try {
 
     $nodes = @(Get-Gns3 "/projects/$($proj.project_id)/nodes")
     $links = @(Get-Gns3 "/projects/$($proj.project_id)/links")
+    if ($IncludeProjectFile) {
+        # Projektdatei ueber die Controller-API (funktioniert auch mit entfernter GNS3-VM), roh als UTF-8
+        $resp = Invoke-WebRequest -Uri "$base/v2/projects/$($proj.project_id)/files/$([uri]::EscapeDataString($proj.filename))" `
+                    -Headers $headers -TimeoutSec 20 -UseBasicParsing
+        $result.project_file = [Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+    }
     foreach ($n in $nodes) {
         $ports = @()
         foreach ($p in @($n.ports)) {
@@ -125,6 +132,7 @@ try {
         $chost = [string]$n.console_host
         if ($chost -in @('0.0.0.0', '::', '', 'None')) { $chost = $api.host }
         $cmdList = @(); if ($commands.PSObject.Properties[$n.name]) { $cmdList = @($commands.($n.name)) }
+        if ($kind -eq 'ios' -and $commands.PSObject.Properties['*']) { $cmdList = @($cmdList) + @($commands.'*' | Where-Object { $cmdList -notcontains $_ }) }
         $pingList = @(); if ($pings.PSObject.Properties[$n.name]) { $pingList = @($pings.($n.name)) }
         if (-not $CollectConfig -and $pingList.Count -eq 0 -and $cmdList.Count -eq 0) { continue }
         $jobs += @{ name = [string]$n.name; kind = $kind; host = $chost; port = [int]$n.console; commands = $cmdList;

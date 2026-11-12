@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
 # ENAF Ziel-H6/O4 - Bewertungsschema "Statisches und Default-Routing" (Berlin/Paris), 1. Klasse
 # Quelle: Statisches_Default_Routing_Berlin_Paris.gns3 (Theo/Nikola). Topologie-Datei fuer H2 fehlt noch
 # -> Topologie-Kontrolle wird uebersprungen, bis topologies/klasse1/statisches_default_routing_berlin_paris.yml existiert.

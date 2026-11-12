@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../schemas/enaf-bewertung.schema.json
 # ENAF Ziel-H6/O4 - Bewertungsschema "Übungsblatt 01 - VLANs, Router-on-a-Stick & EtherChannel", 3. Klasse
 # Quelle: Uebungsblatt_01_VLAN_RoaS_EtherChannel.gns3 (Theo/Nikola).
 # Zeigt die Check-Typen fuer Klasse 3: show-Ausgaben (VLANs bei VTP nicht in der Running-Config!),
@@ -158,7 +159,7 @@ kategorien:
     titel: Bonus B - EtherChannel (LACP)
     bonus: true
     checks:
-      - {id: po_sw0, titel: SW0 Po1 + Po3 (LACP, in Betrieb), typ: ausgabe, geraete: SW0, befehl: show etherchannel summary,
+      - {id: po_sw0, titel: 'SW0 Po1 + Po3 (LACP, in Betrieb)', typ: ausgabe, geraete: SW0, befehl: show etherchannel summary,
          muss: ['Po1\(SU\)\s+LACP', 'Po3\(SU\)\s+LACP'], punkte: 5,
          warum: '(SU) = Layer 2 in Betrieb. (SD) bedeutet: Bündel angelegt, aber kein Member aktiv (z. B. Gegenseite passive/passive oder Trunk-Einstellungen ungleich).'}
       - {id: po_sw1, titel: SW1 Po1 + Po2, typ: ausgabe, geraete: SW1, befehl: show etherchannel summary,

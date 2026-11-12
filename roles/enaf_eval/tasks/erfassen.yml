@@ -1,0 +1,175 @@
+# ENAF Ziel-H6/H7 - Neue Aufgabe aus einer Musterloesung erfassen (Topologie + Bewertungsschema)
+#   GNS3-Projekt (geloest, Geraete gestartet) am PC auslesen -> Ping-Matrix -> Topologie (H2-Format)
+#   -> Bewertungsschema -> Selbsttest (Musterloesung muss 100 % ergeben) -> Dateien am PC + Log
+- name: Eingaben pruefen
+  ansible.builtin.assert:
+    that:
+      - aufgabe_projekt | default('') | length > 0
+      - aufgabe_klasse | default('') is match('^klasse[0-9]$')
+      - aufgabe_name | default('') is match('^[a-z0-9_]{3,60}$')
+    fail_msg: >-
+      Bitte GNS3-Projekt, Klasse (klasse1..klasse5) und einen Aufgabennamen aus Kleinbuchstaben, Ziffern und _
+      angeben (z. B. vlan_grundlagen). Erhalten: projekt='{{ aufgabe_projekt | default('') }}',
+      klasse='{{ aufgabe_klasse | default('') }}', name='{{ aufgabe_name | default('') }}'
+    quiet: true
+
+- name: Einstellungen
+  ansible.builtin.set_fact:
+    enaf_auf_ziel: "{{ aufgabe_klasse }}/{{ aufgabe_name }}"
+    enaf_auf_pw: "{{ (aufgabe_passwoerter | default('', true)).split(',') | map('trim') | select | list }}"
+    enaf_auf_param: >-
+      {{ {'name': (aufgabe_parameter.split('=')[0] | trim), 'wert': (aufgabe_parameter.split('=')[1] | trim),
+          'muster': (aufgabe_muster | default('', true)).split(',') | map('trim') | select | list}
+         if (aufgabe_parameter | default('', true)) is search('=') else {} }}
+  no_log: true
+
+- name: "Musterloesung auslesen: {{ aufgabe_projekt }}"
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Get-EnafDeviceState.ps1') }}"
+    parameters:
+      ProjectName: "{{ aufgabe_projekt }}"
+      CommandsJson: '{"*": ["show vlan brief", "show vtp status", "show etherchannel summary"]}'
+      PasswordsJson: "{{ enaf_auf_pw | to_json }}"
+      IncludeProjectFile: true
+      TimeoutSec: "{{ enaf_eval_timeout | int }}"
+      Parallel: "{{ enaf_eval_parallel | int }}"
+      ControllerUrl: "{{ enaf_eval_controller_url }}"
+  register: enaf_auf_collect
+  no_log: true
+  when: enaf_eval_test_state | length == 0
+
+- name: Ist-Stand uebernehmen
+  ansible.builtin.set_fact:
+    enaf_auf_state: >-
+      {{ enaf_auf_collect.result if enaf_eval_test_state | length == 0
+         else (lookup('ansible.builtin.file', enaf_eval_test_state) | from_json) }}
+  no_log: true
+
+- name: Auslesen muss geklappt haben
+  ansible.builtin.assert:
+    that: enaf_auf_state.ok
+    fail_msg: "{{ enaf_auf_state.error | default('Auslesen fehlgeschlagen') }}"
+    quiet: true
+
+- name: Geraete, die nicht ausgelesen werden konnten
+  ansible.builtin.debug:
+    msg: "{{ enaf_auf_state.devices | dict2items | rejectattr('value.ok') | map(attribute='key') | list }}"
+  when: enaf_auf_state.devices | dict2items | rejectattr('value.ok') | list | length > 0
+
+- name: Ping-Matrix der Musterloesung bestimmen
+  ansible.builtin.set_fact:
+    enaf_auf_pings: "{{ enaf_auf_state | enaf_aufgabe_ping_jobs(enaf_aufgabe_max_pings | default(40)) }}"
+
+- name: Ping-Matrix am PC ausfuehren (erwartete Erreichbarkeit = Ergebnis in der Musterloesung)
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', 'Get-EnafDeviceState.ps1') }}"
+    parameters:
+      ProjectName: "{{ aufgabe_projekt }}"
+      DevicesJson: "{{ enaf_auf_pings.keys() | list | to_json }}"
+      PingsJson: "{{ enaf_auf_pings | to_json }}"
+      CollectConfig: false
+      TimeoutSec: "{{ enaf_eval_timeout | int }}"
+      Parallel: "{{ enaf_eval_parallel | int }}"
+      ControllerUrl: "{{ enaf_eval_controller_url }}"
+  register: enaf_auf_ping
+  no_log: true
+  when:
+    - enaf_auf_pings | length > 0
+    - enaf_eval_test_state | length == 0
+
+- name: Ping-Ergebnisse uebernehmen
+  ansible.builtin.set_fact:
+    enaf_auf_state: "{{ enaf_auf_state | enaf_eval_merge_pings(enaf_auf_ping.result | default({})) }}"
+  no_log: true
+  when: enaf_auf_ping is not skipped
+
+- name: Topologie erzeugen (H2-Format, Konverter tools/gns3_to_yaml.py)
+  ansible.builtin.set_fact:
+    enaf_auf_topo: >-
+      {{ enaf_auf_state.project_file | enaf_aufgabe_topologie(aufgabe_klasse, aufgabe_beschreibung | default('', true),
+                                                               aufgabe_projekt) }}
+
+- name: Bewertungsschema erzeugen
+  ansible.builtin.set_fact:
+    enaf_auf_rubric: >-
+      {{ enaf_auf_state | enaf_aufgabe_bewertung(enaf_auf_topo.topo, {
+           'name': aufgabe_projekt, 'topologie': enaf_auf_ziel,
+           'beschreibung': aufgabe_beschreibung | default('', true), 'passwoerter': enaf_auf_pw,
+           'parameter': enaf_auf_param}) }}
+  no_log: true
+
+- name: Selbsttest - Musterloesung mit dem neuen Schema bewerten
+  ansible.builtin.set_fact:
+    enaf_auf_test: "{{ enaf_auf_rubric | enaf_aufgabe_selbsttest(enaf_auf_state, enaf_auf_topo.topo) }}"
+
+- name: Dateien vorbereiten
+  ansible.builtin.set_fact:
+    enaf_auf_files:
+      topologie.yml: "{{ enaf_auf_topo.yaml }}"
+      bewertung.yml: "{{ enaf_auf_rubric | enaf_aufgabe_yaml }}"
+      loesung.json: "{{ enaf_auf_state | enaf_aufgabe_loesung }}"
+      LIESMICH.txt: |
+        ENAF - neue Aufgabe {{ enaf_auf_ziel }} (erzeugt {{ now(fmt='%Y-%m-%d %H:%M') }})
+
+        1. bewertung.yml pruefen: Punkte, Titel und "warum"-Texte anpassen, unwichtige Checks loeschen.
+        2. Im GitHub-Repository hochladen (Add file > Upload files):
+             topologie.yml -> topologies/{{ aufgabe_klasse }}/{{ aufgabe_name }}.yml
+             bewertung.yml -> evaluation/{{ aufgabe_klasse }}/{{ aufgabe_name }}.yml
+             loesung.json  -> evaluation/{{ aufgabe_klasse }}/{{ aufgabe_name }}.loesung.json   (empfohlen)
+        3. Semaphore: Template "ENAF Semaphore einrichten" -> Anwenden. Die Aufgabe steht dann in den
+           Auswahllisten von "Unterricht starten" und "Abgabe & Auswertung".
+        Selbsttest: {{ enaf_auf_test.punkte }}/{{ enaf_auf_test.max }} Punkte {{ '(100 %)' if enaf_auf_test.ok else '- PRUEFEN!' }}
+  no_log: true
+
+- name: Ergebnis
+  ansible.builtin.debug:
+    msg: >-
+      {{ ['Aufgabe ' ~ enaf_auf_ziel ~ ' aus Projekt ' ~ aufgabe_projekt,
+          'Topologie: ' ~ enaf_auf_topo.topo.nodes | length ~ ' Geraete, ' ~ enaf_auf_topo.topo.links | length ~ ' Verbindungen',
+          'Bewertungsschema: ' ~ enaf_auf_test.checks | default(0) ~ ' Pruefpunkte, ' ~ enaf_auf_test.max ~ ' Punkte',
+          'Parameter: ' ~ (enaf_auf_test.parameter | default({}) | to_json),
+          'Selbsttest: ' ~ ('OK - Musterloesung ergibt 100 %' if enaf_auf_test.ok else 'NICHT 100 %, siehe unten')]
+         + (enaf_auf_topo.warnungen | map('regex_replace', '^', 'WARNUNG Topologie: ') | list)
+         + (enaf_auf_rubric._warnungen | map('regex_replace', '^', 'WARNUNG Schema: ') | list)
+         + (enaf_auf_test.fehler | map('regex_replace', '^', 'Selbsttest: ') | list) }}
+
+- name: Bewertungsschema (zur Kontrolle, Passwoerter ausgeblendet)
+  ansible.builtin.debug:
+    msg: "{{ (enaf_auf_files['bewertung.yml'] | enaf_aufgabe_maskiert(enaf_auf_pw)).split('\n') }}"
+  when: enaf_aufgabe_zeigen | default(true) | bool
+
+- name: Ablageordner am PC
+  ansible.windows.win_file:
+    path: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}'
+    state: directory
+  when: enaf_eval_test_state | length == 0
+
+- name: Dateien am PC ablegen (nicht am Server)
+  ansible.windows.win_copy:
+    content: "{{ item.value }}"
+    dest: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}\{{ item.key }}'
+  loop: "{{ enaf_auf_files | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  no_log: true
+  when: enaf_eval_test_state | length == 0
+
+- name: Dateien lokal ablegen (nur Testbetrieb ohne Windows-PC)
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ enaf_aufgabe_test_ausgabe }}/{{ item.key }}"
+    mode: "0600"
+  loop: "{{ enaf_auf_files | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  no_log: true
+  when: enaf_eval_test_state | length > 0 and enaf_aufgabe_test_ausgabe | default('') | length > 0
+
+- name: Wo liegen die Dateien?
+  ansible.builtin.debug:
+    msg: '{{ inventory_hostname }}: {{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}\ (LIESMICH.txt beschreibt die naechsten Schritte)'
+  when: enaf_eval_test_state | length == 0
+
+- name: Selbsttest muss 100 % ergeben
+  ansible.builtin.assert:
+    that: enaf_auf_test.ok
+    fail_msg: "Das erzeugte Schema bewertet die Musterloesung nicht mit 100 % - Details oben. Dateien wurden trotzdem abgelegt."
+    quiet: true

@@ -66,9 +66,10 @@ jobs:
           OUT="$RUNNER_TEMP/aufgabe" && mkdir -p "$OUT"
           ansible-playbook -i tests/sim/inventory.yml playbooks/enaf_aufgabe_erfassen.yml -e enaf_pcs=pc-loesung \
             -e enaf_eval_test_state="$ENAF_STATE_DIR/capture.json" -e enaf_aufgabe_test_ausgabe="$OUT" \
-            -e aufgabe_projekt=PLF_Vorbereitung_NovaTech -e aufgabe_klasse=klasse1 -e aufgabe_name=novatech_auto \
+            -e aufgabe_projekt=PLF_Vorbereitung_NovaTech -e aufgabe_klasse=klasse1 -e "aufgabe_name=NovaTech Auto" \
             -e aufgabe_parameter=x=5 -e aufgabe_muster=172.31.x.,10.11.x.,10.12.x.,10.13.x. | tee "$RUNNER_TEMP/auf.log"
           grep -q "Selbsttest: OK - Musterloesung ergibt 100 %" "$RUNNER_TEMP/auf.log"
+          grep -q "als 'novatech_auto' abgelegt" "$RUNNER_TEMP/auf.log"   # Name wird automatisch klein mit _
           ls -l "$OUT"
           python tools/enaf_aufgabe.py pruefen "$OUT/bewertung.yml"
           python tools/enaf_aufgabe.py bewerten "$OUT/bewertung.yml" "$ENAF_STATE_DIR/broken.json" | head -5

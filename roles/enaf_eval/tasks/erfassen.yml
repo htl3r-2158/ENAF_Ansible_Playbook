@@ -1,21 +1,37 @@
 # ENAF Ziel-H6/H7 - Neue Aufgabe aus einer Musterloesung erfassen (Topologie + Bewertungsschema)
 #   GNS3-Projekt (geloest, Geraete gestartet) am PC auslesen -> Ping-Matrix -> Topologie (H2-Format)
 #   -> Bewertungsschema -> Selbsttest (Musterloesung muss 100 % ergeben) -> Dateien am PC + Log
+# Der Aufgabenname wird zum Dateinamen (topologies/<klasse>/<name>.yml, evaluation/<klasse>/<name>.yml) und zum
+# Wert in den Semaphore-Auswahllisten. Darum einheitlich klein, ohne Leerzeichen/Umlaute: Der Linux-Server
+# unterscheidet Gross/Klein (NovaTech.yml und novatech.yml waeren zwei Aufgaben), Windows nicht.
+# Eingabe wie "PLF_Vorbereitung_NovaTech" oder "VLAN Grundlagen" wird automatisch umgewandelt.
+- name: Aufgabenname vereinheitlichen
+  ansible.builtin.set_fact:
+    enaf_auf_name: >-
+      {{ (aufgabe_name | default('') | string | lower
+          | replace('ä', 'ae') | replace('ö', 'oe') | replace('ü', 'ue') | replace('ß', 'ss')
+          | regex_replace('[^a-z0-9]+', '_') | regex_replace('^_+|_+$', ''))[:60] }}
+
 - name: Eingaben pruefen
   ansible.builtin.assert:
     that:
       - aufgabe_projekt | default('') | length > 0
       - aufgabe_klasse | default('') is match('^klasse[0-9]$')
-      - aufgabe_name | default('') is match('^[a-z0-9_]{3,60}$')
+      - enaf_auf_name is match('^[a-z0-9_]{3,60}$')
     fail_msg: >-
-      Bitte GNS3-Projekt, Klasse (klasse1..klasse5) und einen Aufgabennamen aus Kleinbuchstaben, Ziffern und _
+      Bitte GNS3-Projekt, Klasse (klasse1..klasse5) und einen Aufgabennamen mit mindestens 3 Buchstaben/Ziffern
       angeben (z. B. vlan_grundlagen). Erhalten: projekt='{{ aufgabe_projekt | default('') }}',
       klasse='{{ aufgabe_klasse | default('') }}', name='{{ aufgabe_name | default('') }}'
     quiet: true
 
+- name: Hinweis auf den umgewandelten Aufgabennamen
+  ansible.builtin.debug:
+    msg: "Aufgabenname '{{ aufgabe_name }}' wird als '{{ enaf_auf_name }}' abgelegt (Dateiname: klein, ohne Leerzeichen)."
+  when: enaf_auf_name != aufgabe_name
+
 - name: Einstellungen
   ansible.builtin.set_fact:
-    enaf_auf_ziel: "{{ aufgabe_klasse }}/{{ aufgabe_name }}"
+    enaf_auf_ziel: "{{ aufgabe_klasse }}/{{ enaf_auf_name }}"
     enaf_auf_pw: "{{ (aufgabe_passwoerter | default('', true)).split(',') | map('trim') | select | list }}"
     enaf_auf_param: >-
       {{ {'name': (aufgabe_parameter.split('=')[0] | trim), 'wert': (aufgabe_parameter.split('=')[1] | trim),
@@ -115,9 +131,9 @@
 
         1. bewertung.yml pruefen: Punkte, Titel und "warum"-Texte anpassen, unwichtige Checks loeschen.
         2. Im GitHub-Repository hochladen (Add file > Upload files):
-             topologie.yml -> topologies/{{ aufgabe_klasse }}/{{ aufgabe_name }}.yml
-             bewertung.yml -> evaluation/{{ aufgabe_klasse }}/{{ aufgabe_name }}.yml
-             loesung.json  -> evaluation/{{ aufgabe_klasse }}/{{ aufgabe_name }}.loesung.json   (empfohlen)
+             topologie.yml -> topologies/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
+             bewertung.yml -> evaluation/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
+             loesung.json  -> evaluation/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.loesung.json   (empfohlen)
         3. Semaphore: Template "ENAF Semaphore einrichten" -> Anwenden. Die Aufgabe steht dann in den
            Auswahllisten von "Unterricht starten" und "Abgabe & Auswertung".
         Selbsttest: {{ enaf_auf_test.punkte }}/{{ enaf_auf_test.max }} Punkte {{ '(100 %)' if enaf_auf_test.ok else '- PRUEFEN!' }}
@@ -142,14 +158,14 @@
 
 - name: Ablageordner am PC
   ansible.windows.win_file:
-    path: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}'
+    path: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ enaf_auf_name }}'
     state: directory
   when: enaf_eval_test_state | length == 0
 
 - name: Dateien am PC ablegen (nicht am Server)
   ansible.windows.win_copy:
     content: "{{ item.value }}"
-    dest: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}\{{ item.key }}'
+    dest: '{{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ enaf_auf_name }}\{{ item.key }}'
   loop: "{{ enaf_auf_files | dict2items }}"
   loop_control: {label: "{{ item.key }}"}
   no_log: true
@@ -167,7 +183,7 @@
 
 - name: Wo liegen die Dateien?
   ansible.builtin.debug:
-    msg: '{{ inventory_hostname }}: {{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ aufgabe_name }}\ (LIESMICH.txt beschreibt die naechsten Schritte)'
+    msg: '{{ inventory_hostname }}: {{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ enaf_auf_name }}\ (LIESMICH.txt beschreibt die naechsten Schritte)'
   when: enaf_eval_test_state | length == 0
 
 - name: Selbsttest muss 100 % ergeben

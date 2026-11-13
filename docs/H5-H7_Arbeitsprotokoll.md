@@ -338,3 +338,18 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
 - **Ergebnis:** Schülerstand 58,5/95 → Genügend (4), Musterlösung 95/95 → Sehr gut (1), jeweils x = 12 automatisch.
 - **Gefunden und behoben:** VPCS verschlucken Eingaben direkt nach dem Start (Skript wiederholt jetzt); die Meldung
   „x nicht erkannt“ nennt jetzt gestoppte Geräte (fremder Lauf #74). An Mattias: H4-Kontrolle direkt nach dem Booten.
+
+## 11. „Neue Aufgabe aus Musterlösung“ scheitert am Namen (13.11.2026)
+
+- **Befund (Semaphore-Läufe #98, #99):** Aufgabenname `PLF_Vorbereitung_NovaTech` → Abbruch bei „Eingaben pruefen“,
+  weil nur `a–z`, `0–9`, `_` erlaubt waren. Das GNS3-Projekt (`aufgabe_projekt`) darf Großbuchstaben haben, der
+  Aufgabenname nicht – der Unterschied der beiden Felder war im Formular nicht erkennbar.
+- **Warum überhaupt klein:** Der Aufgabenname wird zum Dateinamen (`topologies/<klasse>/<name>.yml`,
+  `evaluation/<klasse>/<name>.yml`) und zum Wert in den Auswahllisten. Der Linux-Server unterscheidet Groß/Klein
+  (`NovaTech.yml` ≠ `novatech.yml` → zwei Aufgaben), Windows nicht; Leerzeichen/Umlaute machen Pfade und
+  Semaphore-Werte fehleranfällig. Die Regel bleibt, wird aber nicht mehr vom Lehrer verlangt.
+- **Änderung:** Der Name wird jetzt automatisch umgewandelt (klein, Umlaute → ae/oe/ue, alles andere → `_`), im
+  Log steht der verwendete Name. CI testet das mit `"NovaTech Auto"` → `novatech_auto`.
+- **Nebenbefund (Lauf #97, H6):** In der Variable Group „windows“ steht noch `enaf_eval_project_name =
+  ENAF_Durchlauf_NovaTech` aus dem Durchlauf (Abschnitt 10) → die Auswertung sucht das alte Projekt. Eintrag
+  entfernen, dann wird wieder das geöffnete Projekt genommen.

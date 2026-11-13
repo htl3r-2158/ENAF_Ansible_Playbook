@@ -1,9 +1,9 @@
 ---
 # ENAF Ziel-H2 - Lerntopologie aufbauen
-# Semaphore: Survey-Variable "topologie", z.B. klasse1/plf_vorbereitung_novatech
+# Semaphore: Templates H2_Check_Topologie / H2_Build_Topologie / H2_Delete_Topologie, Auswahlliste "topologie", z.B. klasse1/plf_vorbereitung_novatech
 # CLI:       ansible-playbook -i inventory/windows.yml playbooks/h2_deploy_topology.yml -e topologie=klasse1/plf_vorbereitung_novatech
 - name: "ENAF H2 - Topologie aufbauen"
-  hosts: gns3_hosts
+  hosts: "{{ enaf_pcs | default('', true) or 'gns3_hosts' }}"   # Semaphore-Survey enaf_pcs: nur diese PCs
   gather_facts: false
   vars:
     gns3topo_action: build

@@ -38,16 +38,23 @@ Voraussetzung: H1 lief auf dem Client, GNS3 ist offen und beide Punkte sind grü
 | Bereich | Eintrag |
 |---|---|
 | Repository, Inventory, Variable Group | wie bei H1: `ENAF Ansible Playbook`, Inventory `windows`, Variable Group `windows` |
-| Task Templates > New (3×) | `H2 Check`: `playbooks/h2_check_topology.yml` · `H2 Topologie aufbauen`: `playbooks/h2_deploy_topology.yml` · `H2 Topologie entfernen`: `playbooks/h2_remove_topology.yml` |
-| bei allen drei: **Survey Variables** | Name `topologie`, Titel „Topologie (z. B. klasse1/plf_vorbereitung_novatech)“, Pflichtfeld |
+| Task Templates | kommen aus `semaphore/enaf_projekt.yml` (Reiter **H2**), angelegt vom Template **ENAF Semaphore einrichten** |
 
-Wer die Topologie beim Start leer lässt, bekommt im Fehler die Liste aller verfügbaren Topologien angezeigt.
+| Template | Playbook | Auswahl beim Start |
+|---|---|---|
+| `H2_Check_Topologie` | `playbooks/h2_check_topology.yml` | Lerntopologie (Liste aller Dateien unter `topologies/`), optional PCs |
+| `H2_Build_Topologie` | `playbooks/h2_deploy_topology.yml` | Lerntopologie, optional PCs, „Projekt existiert schon“: Abbrechen (Standard) / Neue Version `_2.0` / unverändert |
+| `H2_Delete_Topologie` | `playbooks/h2_remove_topology.yml` | Lerntopologie, optional Projektname (für eine Version, z. B. `…_2.0`), optional PCs |
+
+Eine neue Topologie-Datei committen und **ENAF Semaphore einrichten** (Anwenden) laufen lassen – dann steht sie in der Auswahlliste.
+Das GNS3-Projekt und sein Ordner (`<Profil>\GNS3\projects\<Name>`) heißen wie die Topologie (nicht wie die Projekt-ID).
+Gibt es das Projekt schon: zuerst sichern (Backup) und mit `H2_Delete_Topologie` löschen, oder beim Aufbau „Neue Version“ wählen.
 
 Optionale Extra Variables (im Template oder beim Start):
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `gns3topo_if_exists` | `skip` | Projekt gibt es schon: `skip` nichts tun, `replace` löschen und neu bauen, `fail` Fehler |
+| `gns3topo_if_exists` | `skip` (Template H2_Build_Topologie: `fail`) | Projekt gibt es schon: `skip` nichts tun, `replace` löschen und neu bauen, `fail` Abbruch mit Hinweis „zuerst löschen“, `version` neues Projekt `<Name>_2.0`, `_3.0` … |
 | `gns3topo_design` | `true` | `false` = nur Geräte und Verbindungen |
 | `gns3topo_start_nodes` | `false` | `true` = alle Geräte nach dem Aufbau starten |
 | `gns3topo_project_name` | Name aus der Datei | anderer Projektname in GNS3 |

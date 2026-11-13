@@ -11,10 +11,10 @@ gns3topo_dir: "{{ (playbook_dir ~ '/../topologies') | ansible.builtin.realpath }
 
 gns3topo_action: build            # build = aufbauen | check = nur pruefen | remove = Projekt loeschen
 gns3topo_design: true             # false = nur Geraete + Verbindungen (ohne Texte, Rahmen, Symbole, Linienstile)
-gns3topo_if_exists: skip          # Projekt gibt es schon: skip = nichts tun | replace = loeschen + neu | fail = Fehler
+gns3topo_if_exists: skip          # Projekt gibt es schon: skip = nichts tun | replace = loeschen + neu | fail = Fehler | version = <Name>_2.0, _3.0 ...
 gns3topo_start_nodes: false       # true = alle Geraete nach dem Aufbau starten
 gns3topo_cleanup_on_error: true   # halb aufgebautes Projekt bei einem Fehler wieder loeschen
-gns3topo_project_name: ""         # leer = Name aus der Topologie-Datei
+gns3topo_project_name: ""         # leer = Name aus der Topologie-Datei (H2_Delete: z.B. <Name>_2.0 fuer eine Version)
 gns3topo_timeout: 60              # Sekunden pro API-Aufruf
 gns3topo_upload_images: true      # fehlende QEMU-Images (z.B. IOSv) vom PC in die GNS3 VM hochladen
 gns3topo_upload_timeout: 1800     # Sekunden pro Image-Upload

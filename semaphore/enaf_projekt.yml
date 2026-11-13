@@ -11,6 +11,8 @@ projekt: ENAF
 # Reiter (Views) in Semaphore, in dieser Reihenfolge
 ansichten:
   - Unterricht
+  - H1
+  - H2
   - Auswertung
   - Aufgaben
   - Konfigurationen
@@ -54,6 +56,43 @@ templates:
         typ: enum
         werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
         standard: "false"
+
+  # ------------------------------------------------------------------ H2: Lerntopologien (Lehrende/Test)
+  - name: H2_Check_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_check_topology.yml
+    beschreibung: >-
+      Lerntopologie pruefen, aendert nichts: Datei fehlerfrei? GNS3 und GNS3 VM erreichbar, Templates und Images da?
+    survey:
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
+
+  - name: H2_Build_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_deploy_topology.yml
+    beschreibung: >-
+      Lerntopologie in GNS3 aufbauen (Projekt und Projektordner heissen wie die Topologie). Fehlende Router-Images
+      werden vom PC in die GNS3 VM hochgeladen.
+    survey:
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
+      - name: gns3topo_if_exists
+        titel: Projekt existiert schon
+        typ: enum
+        werte: [{name: "Abbrechen (zuerst H2_Delete_Topologie, vorher bei Bedarf Backup)", value: fail},
+                {name: "Neue Version anlegen (Name_2.0, _3.0 ...)", value: version},
+                {name: "unverändert lassen", value: skip}]
+        standard: fail
+
+  - name: H2_Delete_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_remove_topology.yml
+    beschreibung: >-
+      GNS3-Projekt der Lerntopologie am PC loeschen (Schuelerarbeit vorher mit Backup sichern!).
+    survey:
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: gns3topo_project_name, titel: "Projektname (leer = Name der Topologie)", beschreibung: "nur für eine Version, z. B. PLF_Vorbereitung_NovaTech_2.0"}
+      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
 
   # ------------------------------------------------------------------ Auswertung (H6/O4)
   - name: H6 Auswertung
@@ -131,10 +170,8 @@ bestehende_templates:
   Backup: Konfigurationen
   Config-Recovery: Konfigurationen
   GNS3 Discover: Konfigurationen
-  H1 Check: Einrichtung
-  H1 v4: Einrichtung
-  H1 v6: Einrichtung
-  Windows Test: Einrichtung
-  H2 Check Novatec: Einrichtung
-  H2 NovaTech aufbauen: Einrichtung
+  H1 Check: H1
+  H1 v4: H1
+  H1 v6: H1
+  Windows Test: H1
   Update: Server

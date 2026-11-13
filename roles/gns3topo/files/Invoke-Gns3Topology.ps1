@@ -14,7 +14,7 @@ param(
     [string]$ControllerUrl = '',           # leer = aus gns3_server.ini (Standard http://127.0.0.1:3080)
     [string]$ControllerUser = '',
     [string]$ControllerPassword = '',
-    [ValidateSet('skip', 'replace', 'fail')][string]$IfExists = 'skip',
+    [ValidateSet('skip', 'replace', 'fail', 'version')][string]$IfExists = 'skip',   # version = <Name>_2.0, _3.0 ...
     [bool]$StartNodes = $false,
     [bool]$CleanupOnError = $true,
     [bool]$UploadImages = $true,           # fehlende QEMU-Images vom PC in die GNS3 VM hochladen
@@ -37,7 +37,7 @@ $res.project = $plan.project.name
 # Zugang zum lokalen GNS3-Server
 # ---------------------------------------------------------------------------
 function Get-ServerIni([string]$Dir) {
-    $r = @{ port = 3080; host = ''; auth = $false; user = ''; password = ''; images_path = ''; found = $false }
+    $r = @{ port = 3080; host = ''; auth = $false; user = ''; password = ''; images_path = ''; projects_path = ''; found = $false }
     $ini = Join-Path $Dir 'gns3_server.ini'
     if (-not (Test-Path -LiteralPath $ini)) { $ini = Join-Path $Dir 'gns3_server.conf' }
     if (-not (Test-Path -LiteralPath $ini)) { return $r }
@@ -52,12 +52,14 @@ function Get-ServerIni([string]$Dir) {
         elseif ($l -match '^\s*user\s*=\s*(.*)$') { $r.user = $Matches[1].Trim() }
         elseif ($l -match '^\s*password\s*=\s*(.*)$') { $r.password = $Matches[1].Trim() }
         elseif ($l -match '^\s*images_path\s*=\s*(.*)$') { $r.images_path = $Matches[1].Trim() }
+        elseif ($l -match '^\s*projects_path\s*=\s*(.*)$') { $r.projects_path = $Matches[1].Trim() }
     }
     return $r
 }
 
 $home_ = ''
 $script:ImageDirs = @()                    # Images-Ordner von GNS3 am PC (fuer den Upload in die GNS3 VM)
+$script:ProjectsDir = ''                   # Projektordner von GNS3 am PC (Ordner bekommt den Projektnamen statt der ID)
 if ($ControllerUrl) {
     $warn.Add('gns3topo_controller_url gesetzt - fehlende Images werden nicht am PC gesucht')
 }
@@ -80,6 +82,16 @@ else {
         # ...\AppData\Roaming\GNS3\<ver> -> Profilordner
         if (-not $home_) { $home_ = Split-Path (Split-Path (Split-Path (Split-Path $ConfDir -Parent) -Parent) -Parent) -Parent }
         if ($home_) { $script:ImageDirs = @((Join-Path $home_ 'GNS3\images'), (Join-Path $home_ 'Documents\GNS3\images')) }
+    }
+    if ($ini.projects_path) { $script:ProjectsDir = [Environment]::ExpandEnvironmentVariables($ini.projects_path) }
+    else {
+        if (-not $home_) { $home_ = Split-Path (Split-Path (Split-Path (Split-Path $ConfDir -Parent) -Parent) -Parent) -Parent }
+        if ($home_) {
+            $script:ProjectsDir = Join-Path $home_ 'GNS3\projects'
+            if (-not (Test-Path -LiteralPath $script:ProjectsDir) -and (Test-Path -LiteralPath (Join-Path $home_ 'Documents\GNS3\projects'))) {
+                $script:ProjectsDir = Join-Path $home_ 'Documents\GNS3\projects'
+            }
+        }
     }
 }
 $script:Base = $ControllerUrl.TrimEnd('/')
@@ -250,10 +262,23 @@ try {
         }
     }
 
+    # Name des neuen Projekts: bei gns3topo_if_exists=version und vorhandenem Projekt <Name>_2.0, _3.0 ...
+    $newName = [string]$plan.project.name
+    if ($existing -and $IfExists -eq 'version') {
+        $names = @($projects | ForEach-Object { [string]$_.name })
+        $v = 2
+        while ($names -contains ('{0}_{1}.0' -f $plan.project.name, $v) -or
+               ($script:ProjectsDir -and (Test-Path -LiteralPath (Join-Path $script:ProjectsDir ('{0}_{1}.0' -f $plan.project.name, $v))))) { $v++ }
+        $newName = '{0}_{1}.0' -f $plan.project.name, $v
+    }
+
     if ($existing) {
         $msg = "Projekt '$($plan.project.name)' gibt es schon"
-        if ($Action -eq 'check') { $warn.Add("$msg - beim Aufbau gilt gns3topo_if_exists=$IfExists") }
-        elseif ($IfExists -eq 'fail') { $errs.Add("$msg (gns3topo_if_exists=fail)") }
+        if ($Action -eq 'check') {
+            if ($IfExists -eq 'version') { $warn.Add("$msg - beim Aufbau wird '$newName' angelegt (gns3topo_if_exists=version)") }
+            else { $warn.Add("$msg - beim Aufbau gilt gns3topo_if_exists=$IfExists") }
+        }
+        elseif ($IfExists -eq 'fail') { $errs.Add("$msg - zuerst H2_Delete_Topologie ausfuehren (vorher bei Bedarf Backup) oder beim Aufbau 'Neue Version' waehlen (gns3topo_if_exists=fail)") }
         elseif ($IfExists -eq 'skip' -and $errs.Count -eq 0) { Log "$msg - bleibt unveraendert (gns3topo_if_exists=skip)"; $res.project_id = [string]$existing.project_id; return }
     }
     if ($errs.Count -gt 0 -or $Action -eq 'check') {
@@ -268,12 +293,24 @@ try {
     }
 
     # --- Projekt ---------------------------------------------------------------------
-    $proj = Invoke-Gns3 POST '/projects' $plan.project
+    $body = @{}
+    foreach ($pp in $plan.project.PSObject.Properties) { $body[$pp.Name] = $pp.Value }
+    $body.name = $newName
+    if ($script:ProjectsDir) {
+        # Ordner = Projektname (ohne Pfad legt GNS3 einen Ordner mit der Projekt-ID an)
+        $safe = ($newName -replace '[\/:*?"<>|]', '_').Trim()
+        $body.path = Join-Path $script:ProjectsDir $safe
+        if (Test-Path -LiteralPath $body.path) {
+            throw "Projektordner $($body.path) gibt es schon (ohne GNS3-Projekt). Ordner loeschen/umbenennen oder 'Neue Version' waehlen."
+        }
+    }
+    $res.project = $newName
+    $proj = Invoke-Gns3 POST '/projects' $body
     $projectId = [string]$proj.project_id
     $createdHere = $true
     $Ansible.Changed = $true
     $res.project_id = $projectId
-    Log "Projekt angelegt: $($proj.name) ($projectId)"
+    Log ("Projekt angelegt: {0}{1}" -f $proj.name, $(if ($body.path) { " (Ordner $($body.path))" } else { " ($projectId)" }))
 
     # --- Geraete -----------------------------------------------------------------------
     foreach ($n in @($plan.nodes)) {

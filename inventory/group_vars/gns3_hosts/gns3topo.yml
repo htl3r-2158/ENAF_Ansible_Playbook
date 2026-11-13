@@ -10,5 +10,5 @@ gns3topo_templates:
   cloud: "Cloud"
   nat: "NAT"
 
-# gns3topo_if_exists: skip       # skip | replace | fail  (Projekt gibt es am Client schon)
+# gns3topo_if_exists: skip       # skip | replace | fail | version  (Projekt gibt es am Client schon)
 # gns3topo_design: true          # false = nur Geraete + Verbindungen

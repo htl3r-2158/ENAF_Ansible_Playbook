@@ -7,6 +7,9 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 ## [0.1.0] - unveröffentlicht
 
 ### Neu
+- **H2 in Semaphore vereinfacht**: nur noch `H2_Check_Topologie`, `H2_Build_Topologie`, `H2_Delete_Topologie`
+  (Reiter **H2**, Topologie als Auswahlliste); H1-Templates im Reiter **H1**. GNS3-Projektordner heißt wie die
+  Topologie statt nach der Projekt-ID; vorhandenes Projekt: abbrechen oder neue Version `<Name>_2.0`, `_3.0`, …
 - **H6/O4 Zentrale Auswertung** (`playbooks/h6_auswertung.yml`, Rolle `enaf_eval`): Topologien der Schüler-PCs
   per Konsole auslesen (nur lesend, parallel), mit Bewertungsschema bewerten, Punkte + Note + Feedback je Fehler
   („erwartet / gefunden / Diagnose / warum“) im Semaphore-Log, Klassenübersicht; optional HTML-Feedback am PC.

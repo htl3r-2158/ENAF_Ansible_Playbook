@@ -10,6 +10,8 @@ projekt: ENAF
 
 # Reiter (Views) in Semaphore, in dieser Reihenfolge
 ansichten:
+  - H1
+  - H2
   - Unterricht
   - Auswertung
   - Aufgaben
@@ -24,6 +26,45 @@ standard:
   environment: windows
 
 templates:
+  # ------------------------------------------------------------------ H2 (Topologien, ein Template je Aktion)
+  # Welche Topologie: Auswahlliste aus topologies/ - neue Topologie committen + Setup = erscheint im Dropdown.
+  - name: H2_Check_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_check_topology.yml
+    beschreibung: >-
+      Prueft die gewaehlte Topologie (Datei, Templates in GNS3, GNS3 VM verbunden, Projekt schon vorhanden?). Aendert nichts.
+    survey:
+      - {name: topologie, titel: Topologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: gns3topo_version, titel: "Version (leer = Original)", beschreibung: "z. B. 2.0 für <Name>_2.0"}
+
+  - name: H2_Build_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_deploy_topology.yml
+    beschreibung: >-
+      Baut die gewaehlte Topologie als GNS3-Projekt mit dem Namen der Topologie auf (Projektordner = Name, nicht die ID).
+    survey:
+      - {name: topologie, titel: Topologie, typ: enum, werte: "@topologien", pflicht: true}
+      - name: gns3topo_if_exists
+        titel: Projekt existiert schon
+        typ: enum
+        werte: [{name: "abbrechen (zuerst Backup + H2_Delete_Topologie)", value: fail},
+                {name: "als neue Version anlegen (Name_2.0, Name_3.0 ...)", value: version}]
+        standard: fail
+      - name: gns3topo_start_nodes
+        titel: Geräte nach dem Aufbau starten?
+        typ: enum
+        werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
+        standard: "false"
+
+  - name: H2_Delete_Topologie
+    ansicht: H2
+    playbook: playbooks/h2_remove_topology.yml
+    beschreibung: >-
+      Loescht das GNS3-Projekt der gewaehlten Topologie. Vorher mit dem Backup-Template sichern!
+    survey:
+      - {name: topologie, titel: Topologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: gns3topo_version, titel: "Version (leer = Original)", beschreibung: "z. B. 2.0 löscht <Name>_2.0"}
+
   # ------------------------------------------------------------------ Unterricht (Workflows)
   - name: Unterricht starten
     ansicht: Unterricht
@@ -124,6 +165,11 @@ templates:
         typ: enum
         werte: [{name: "Nur Vorschau (ändert nichts)", value: "false"}, {name: Anwenden, value: "true"}]
         standard: "false"
+      - name: enaf_semaphore_assign_existing
+        titel: Bestehende Templates in Reiter einsortieren und alte H2-Templates entfernen?
+        typ: enum
+        werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
+        standard: "false"
 
 # Bestehende Templates der Teammitglieder: nur dem Reiter zuordnen (alle anderen Felder bleiben unveraendert).
 # Wird nur mit enaf_semaphore_assign_existing=true angewendet (Absprache im Team).
@@ -131,10 +177,14 @@ bestehende_templates:
   Backup: Konfigurationen
   Config-Recovery: Konfigurationen
   GNS3 Discover: Konfigurationen
-  H1 Check: Einrichtung
-  H1 v4: Einrichtung
-  H1 v6: Einrichtung
+  H1 Check: H1
+  H1 v4: H1
+  H1 v6: H1
   Windows Test: Einrichtung
-  H2 Check Novatec: Einrichtung
-  H2 NovaTech aufbauen: Einrichtung
   Update: Server
+
+# Alte Templates, die durch die Templates oben ersetzt sind: werden geloescht
+# (nur mit enaf_semaphore_assign_existing=true; die Vorschau zeigt sie vorher an).
+veraltete_templates:
+  - H2 Check Novatec
+  - H2 NovaTech aufbauen

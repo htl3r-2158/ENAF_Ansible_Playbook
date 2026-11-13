@@ -157,6 +157,13 @@ def enaf_sem_plan(config, current, enums, options):
                 actions.append({'method': 'PUT', 'path': '/project/%s/templates/%s' % (pid, cur['id']),
                                 'status': [204], 'body': body, 'text': 'Reiter zuordnen: %s -> %s' % (tname, vtitle)})
                 summary.append('REITER   %s -> %s' % (tname, vtitle))
+        for tname in (config.get('veraltete_templates', []) or []):
+            cur = tpls.get(tname)
+            if cur is None:
+                continue
+            actions.append({'method': 'DELETE', 'path': '/project/%s/templates/%s' % (pid, cur['id']),
+                            'status': [204], 'body': {}, 'text': 'Template loeschen (ersetzt): %s' % tname})
+            summary.append('LÖSCHEN  %s (ersetzt durch H2_*_Topologie)' % tname)
     return {'actions': actions, 'summary': summary, 'errors': errors}
 
 

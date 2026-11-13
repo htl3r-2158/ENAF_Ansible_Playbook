@@ -19,9 +19,9 @@ Semaphore (Ansible)                                  Windows-Client (GNS3 + GNS3
 
 | Datei / Ordner | Zweck |
 |---|---|
-| `playbooks/h2_deploy_topology.yml` | Topologie aufbauen (Semaphore-Template **H2 Topologie aufbauen**) |
-| `playbooks/h2_check_topology.yml` | nur prüfen, ändert nichts: Datei fehlerfrei? GNS3 erreichbar, GNS3 VM verbunden, alle Templates da? |
-| `playbooks/h2_remove_topology.yml` | Projekt am Client löschen (z. B. vor einer Prüfung zurücksetzen) |
+| `playbooks/h2_deploy_topology.yml` | Topologie aufbauen (Semaphore-Template **H2_Build_Topologie**) |
+| `playbooks/h2_check_topology.yml` | **H2_Check_Topologie**: nur prüfen, ändert nichts: Datei fehlerfrei? GNS3 erreichbar, GNS3 VM verbunden, alle Templates da? |
+| `playbooks/h2_remove_topology.yml` | **H2_Delete_Topologie**: Projekt am Client löschen (z. B. vor einer Prüfung zurücksetzen) |
 | `topologies/klasse1/`, `topologies/klasse3/` | eine `.yml` pro Lerntopologie |
 | `tools/gns3_to_yaml.py` | wandelt ein GNS3-Projekt (`.gns3` / `.gns3project`) in eine Topologie-Datei um |
 | `roles/gns3topo/` | die Rolle: Bauplan (`filter_plugins/gns3topo.py`) und API-Skript (`files/Invoke-Gns3Topology.ps1`) |
@@ -35,11 +35,17 @@ Nur wenn später ein anderer GNS3-Server angesprochen werden soll (z. B. ein zen
 ## Semaphore einrichten (Projekt ENAF)
 Voraussetzung: H1 lief auf dem Client, GNS3 ist offen und beide Punkte sind grün.
 
-| Bereich | Eintrag |
-|---|---|
-| Repository, Inventory, Variable Group | wie bei H1: `ENAF Ansible Playbook`, Inventory `windows`, Variable Group `windows` |
-| Task Templates > New (3×) | `H2 Check`: `playbooks/h2_check_topology.yml` · `H2 Topologie aufbauen`: `playbooks/h2_deploy_topology.yml` · `H2 Topologie entfernen`: `playbooks/h2_remove_topology.yml` |
-| bei allen drei: **Survey Variables** | Name `topologie`, Titel „Topologie (z. B. klasse1/plf_vorbereitung_novatech)“, Pflichtfeld |
+Die Templates werden nicht von Hand angelegt, sondern stehen in `semaphore/enaf_projekt.yml` und werden mit dem Template **ENAF Semaphore einrichten** angelegt (erst *Nur Vorschau*, dann *Anwenden*). Es gibt pro Aktion **ein** Template, die Topologie wählt man beim Start aus einer Auswahlliste:
+
+| Template (Reiter **H2**) | Playbook | Auswahl beim Start |
+|---|---|---|
+| `H2_Check_Topologie` | `playbooks/h2_check_topology.yml` | Topologie, Version (leer = Original) |
+| `H2_Build_Topologie` | `playbooks/h2_deploy_topology.yml` | Topologie, „Projekt existiert schon“ (abbrechen / neue Version `_2.0`), Geräte starten |
+| `H2_Delete_Topologie` | `playbooks/h2_remove_topology.yml` | Topologie, Version (leer = Original) |
+
+Die Auswahlliste entsteht aus allen Dateien unter `topologies/`. Neue Topologie committen und **ENAF Semaphore einrichten** noch einmal anwenden, dann steht sie im Dropdown. Mit „Bestehende Templates einsortieren“ = Ja kommen `H1 Check`, `H1 v4` und `H1 v6` in den Reiter **H1**, und die alten Einzel-Templates pro Topologie (`H2 Check Novatec`, `H2 NovaTech aufbauen`) werden gelöscht.
+
+**Projektname:** Das GNS3-Projekt heißt wie die Topologie (`name:` in der Datei), und auch der Projektordner unter `GNS3\projects` heißt so (nicht mehr nach der Projekt-ID). Gibt es das Projekt schon, bricht `H2_Build_Topologie` standardmäßig ab: zuerst mit dem Backup-Template sichern und mit `H2_Delete_Topologie` löschen. Alternativ „als neue Version anlegen“ wählen, dann entsteht `<Name>_2.0` (bzw. `_3.0`, …).
 
 Wer die Topologie beim Start leer lässt, bekommt im Fehler die Liste aller verfügbaren Topologien angezeigt.
 
@@ -47,17 +53,18 @@ Optionale Extra Variables (im Template oder beim Start):
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `gns3topo_if_exists` | `skip` | Projekt gibt es schon: `skip` nichts tun, `replace` löschen und neu bauen, `fail` Fehler |
+| `gns3topo_if_exists` | `skip` (in `H2_Build_Topologie`: `fail`) | Projekt gibt es schon: `skip` nichts tun, `replace` löschen und neu bauen, `fail` Fehler, `version` als `<Name>_2.0`, `_3.0`, … anlegen |
+| `gns3topo_version` | leer | z. B. `2.0`: Prüfen/Löschen betrifft das Projekt `<Name>_2.0` |
 | `gns3topo_design` | `true` | `false` = nur Geräte und Verbindungen |
 | `gns3topo_start_nodes` | `false` | `true` = alle Geräte nach dem Aufbau starten |
 | `gns3topo_project_name` | Name aus der Datei | anderer Projektname in GNS3 |
 
 ## Reihenfolge beim ersten Test
-1. **H2 Check** mit `klasse1/plf_vorbereitung_novatech`. Meldet er ein fehlendes Template, steht in der Ausgabe die Liste aller Templates am Client. Den passenden Namen in `inventory/group_vars/gns3_hosts/gns3topo.yml` eintragen.
-2. **H2 Topologie aufbauen**. Am Ende steht `Kontrolle OK`.
+1. **H2_Check_Topologie** mit `klasse1/plf_vorbereitung_novatech`. Meldet er ein fehlendes Template, steht in der Ausgabe die Liste aller Templates am Client. Den passenden Namen in `inventory/group_vars/gns3_hosts/gns3topo.yml` eintragen.
+2. **H2_Build_Topologie**. Am Ende steht `Kontrolle OK`.
 3. In GNS3: *File > Open project* > `PLF_Vorbereitung_NovaTech`. Ist GNS3 schon offen, erscheint das neue Projekt dort erst nach dem Öffnen.
-4. Zweiter Lauf: meldet „bleibt unverändert“ und ändert nichts (idempotent).
-5. **H2 Topologie entfernen**, dann noch einmal aufbauen. Die Dauer zeigt der `timer`-Callback (Ziel-O1).
+4. Zweiter Lauf mit „abbrechen“: meldet, dass das Projekt schon existiert, und ändert nichts. Mit „als neue Version“ entsteht `PLF_Vorbereitung_NovaTech_2.0`.
+5. **H2_Delete_Topologie** (Version leer bzw. `2.0`), dann noch einmal aufbauen. Die Dauer zeigt der `timer`-Callback (Ziel-O1).
 
 ## Neue Topologie aufnehmen (z. B. 3. Klasse)
 1. In GNS3 das fertige Projekt öffnen. Am besten *File > Export portable project* wählen (`.gns3project`). Nur dann sind eingefügte Bilder enthalten. Für Geräte, Verbindungen und Texte reicht auch die `.gns3`-Datei aus dem Projektordner.

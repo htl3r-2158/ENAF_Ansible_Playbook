@@ -10,6 +10,17 @@
     quiet: true
   tags: [plan]
 
+- name: Optionen pruefen
+  ansible.builtin.assert:
+    that:
+      - gns3topo_if_exists in ['skip', 'replace', 'fail', 'version']
+      - gns3topo_version | string | length == 0 or gns3topo_version | string is match('^[0-9]+(\\.[0-9]+)?$')
+    fail_msg: >-
+      gns3topo_if_exists muss skip, replace, fail oder version sein (ist '{{ gns3topo_if_exists }}');
+      gns3topo_version leer oder z.B. 2.0 (ist '{{ gns3topo_version }}').
+    quiet: true
+  tags: [plan]
+
 - name: Verfuegbare Topologien suchen (auf dem Ansible-Server)
   ansible.builtin.find:
     paths: "{{ gns3topo_dir }}"
@@ -48,7 +59,9 @@
 - name: Bauplan erstellen und pruefen
   ansible.builtin.set_fact:
     gns3topo_plan_data: >-
-      {{ (gns3topo_src | combine({'name': gns3topo_project_name}) if gns3topo_project_name | length > 0 else gns3topo_src)
+      {{ gns3topo_src
+         | combine({'name': (gns3topo_project_name if gns3topo_project_name | length > 0 else gns3topo_src.name | default(''))
+                            ~ (('_' ~ gns3topo_version) if gns3topo_version | string | length > 0 else '')})
          | gns3topo_plan(gns3topo_templates, design=(gns3topo_design | bool)) }}
   tags: [plan]
 
@@ -76,6 +89,7 @@
       ControllerUser: "{{ gns3topo_controller_user }}"
       ControllerPassword: "{{ gns3topo_controller_password }}"
       IfExists: "{{ gns3topo_if_exists }}"
+      ProjectsDir: "{{ gns3topo_projects_dir }}"
       StartNodes: "{{ gns3topo_start_nodes | bool }}"
       CleanupOnError: "{{ gns3topo_cleanup_on_error | bool }}"
       TimeoutSec: "{{ gns3topo_timeout | int }}"

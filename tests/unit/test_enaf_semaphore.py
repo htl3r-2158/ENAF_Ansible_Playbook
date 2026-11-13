@@ -82,13 +82,27 @@ class TestPlan(unittest.TestCase):
         first = S.enaf_sem_plan(CONFIG, current(), enums(), OPT)
         tpls = stored(first['actions'])
         tpls[0]['playbook'] = 'playbooks/alt.yml'
-        tpls[1]['survey_vars'][0]['values'] = tpls[1]['survey_vars'][0]['values'][:1]
+        # erstes weiteres Template mit einer Auswahlliste (>= 2 Werte) kuerzen
+        i, sv = next((i, sv) for i, t in enumerate(tpls) if i > 0 for sv in t['survey_vars'] if len(sv['values']) >= 2)
+        sv['values'] = sv['values'][:1]
         plan = S.enaf_sem_plan(CONFIG, current(templates=tpls), enums(), OPT)
         self.assertEqual(len(plan['actions']), 2)
         self.assertTrue(all(a['method'] == 'PUT' for a in plan['actions']))
         self.assertIn('playbook', plan['actions'][0]['text'])
         self.assertIn('survey_vars', plan['actions'][1]['text'])
         self.assertEqual(plan['actions'][0]['body']['id'], tpls[0]['id'])
+        self.assertEqual(plan['actions'][1]['body']['id'], tpls[i]['id'])
+
+    def test_h2_templates_and_obsolete_cleanup(self):
+        names = [t['name'] for t in CONFIG['templates']]
+        for n in ('H2_Check_Topologie', 'H2_Build_Topologie', 'H2_Delete_Topologie'):
+            self.assertIn(n, names)
+        old = [{'id': 55, 'name': 'H2 NovaTech aufbauen', 'view_id': None}]
+        plan = S.enaf_sem_plan(CONFIG, current(templates=old), enums(), dict(OPT, assign_existing=True))
+        self.assertIn({'method': 'DELETE', 'path': '/project/1/templates/55', 'status': [204], 'body': {},
+                       'text': 'Template loeschen (ersetzt): H2 NovaTech aufbauen'}, plan['actions'])
+        plan = S.enaf_sem_plan(CONFIG, current(templates=old), enums(), OPT)
+        self.assertFalse([a for a in plan['actions'] if a['method'] == 'DELETE'])
 
     def test_unknown_names_are_errors(self):
         cfg = copy.deepcopy(CONFIG)

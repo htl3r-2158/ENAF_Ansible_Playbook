@@ -12,9 +12,12 @@ gns3topo_dir: "{{ (playbook_dir ~ '/../topologies') | ansible.builtin.realpath }
 gns3topo_action: build            # build = aufbauen | check = nur pruefen | remove = Projekt loeschen
 gns3topo_design: true             # false = nur Geraete + Verbindungen (ohne Texte, Rahmen, Symbole, Linienstile)
 gns3topo_if_exists: skip          # Projekt gibt es schon: skip = nichts tun | replace = loeschen + neu | fail = Fehler
+                                  #   | version = als neue Version <Name>_2.0, _3.0, ... anlegen
 gns3topo_start_nodes: false       # true = alle Geraete nach dem Aufbau starten
 gns3topo_cleanup_on_error: true   # halb aufgebautes Projekt bei einem Fehler wieder loeschen
 gns3topo_project_name: ""         # leer = Name aus der Topologie-Datei
+gns3topo_version: ""              # z.B. 2.0 -> Projekt <Name>_2.0 (Pruefen/Loeschen einer Version); leer = Original
+gns3topo_projects_dir: ""         # leer = projects_path aus gns3_server.ini bzw. <Profil>\GNS3\projects (Ordner = Projektname)
 gns3topo_timeout: 60              # Sekunden pro API-Aufruf
 
 # --- Zugang zum lokalen GNS3-Server am Client ----------------------------------

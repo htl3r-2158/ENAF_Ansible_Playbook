@@ -29,6 +29,15 @@ $errs = New-Object 'System.Collections.Generic.List[string]'
 $res = [ordered]@{ action = $Action; controller = ''; version = ''; project = ''; project_id = '';
     existed = $false; nodes = 0; links = 0; drawings = 0; started = $false }
 function Log([string]$m) { $log.Add($m) }
+# Fehler ausserhalb des try-Blocks unten (z. B. beim Lesen der gns3_server.ini): Ergebnis trotzdem zurueckgeben,
+# sonst sieht man in Semaphore nur eine leere Ausgabe
+trap {
+    $errs.Add('Vorbereitung am Client: ' + $_.Exception.Message + ' (Zeile ' + $_.InvocationInfo.ScriptLineNumber + ')')
+    $res.log = @($log); $res.warnings = @($warn); $res.errors = @($errs)
+    $Ansible.Result = $res
+    $Ansible.Failed = $true
+    break
+}
 
 $plan = $PlanJson | ConvertFrom-Json
 $res.project = $plan.project.name

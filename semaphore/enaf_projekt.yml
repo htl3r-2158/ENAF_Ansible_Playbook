@@ -136,7 +136,7 @@ templates:
         pflicht: true
         werte: [{name: Klasse 1, value: klasse1}, {name: Klasse 2, value: klasse2}, {name: Klasse 3, value: klasse3},
                 {name: Klasse 4, value: klasse4}, {name: Klasse 5, value: klasse5}]
-      - {name: aufgabe_name, titel: Name der Aufgabe, pflicht: true, beschreibung: "klein, ohne Leerzeichen, z. B. vlan_grundlagen"}
+      - {name: aufgabe_name, titel: Name der Aufgabe, pflicht: true, beschreibung: "wird zum Dateinamen; automatisch klein und mit _ statt Leerzeichen, z. B. vlan_grundlagen"}
       - {name: aufgabe_beschreibung, titel: Kurzbeschreibung (für die Auswahlliste)}
       - {name: aufgabe_parameter, titel: Parameter in der Musterlösung (optional), beschreibung: "z. B. x=5 (Katalognummer)"}
       - {name: aufgabe_muster, titel: Adressteile mit Parameter (optional), beschreibung: "z. B. 172.31.x.,10.11.x."}

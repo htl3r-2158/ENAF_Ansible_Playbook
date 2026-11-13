@@ -6,6 +6,10 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Geändert
+- „Neue Aufgabe aus Musterlösung“: Der Aufgabenname wird automatisch in einen gültigen Dateinamen umgewandelt
+  (klein, `_` statt Leerzeichen, Umlaute ausgeschrieben) statt den Lauf abzubrechen.
+
 ### Neu
 - **H6/O4 Zentrale Auswertung** (`playbooks/h6_auswertung.yml`, Rolle `enaf_eval`): Topologien der Schüler-PCs
   per Konsole auslesen (nur lesend, parallel), mit Bewertungsschema bewerten, Punkte + Note + Feedback je Fehler

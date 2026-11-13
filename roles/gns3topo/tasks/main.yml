@@ -75,7 +75,7 @@
       ControllerUrl: "{{ gns3topo_controller_url }}"
       ControllerUser: "{{ gns3topo_controller_user }}"
       ControllerPassword: "{{ gns3topo_controller_password }}"
-      IfExists: "{{ gns3topo_if_exists }}"
+      IfExists: "{{ gns3topo_if_exists | default('', true) or 'fail' }}"   # leer (Survey ohne Auswahl) = abbrechen
       StartNodes: "{{ gns3topo_start_nodes | bool }}"
       CleanupOnError: "{{ gns3topo_cleanup_on_error | bool }}"
       UploadImages: "{{ gns3topo_upload_images | bool }}"

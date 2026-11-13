@@ -91,7 +91,10 @@
       {{ (gns3topo_run.result.log | default([]))
          + (gns3topo_run.result.warnings | default([]) | map('regex_replace', '^', 'WARNUNG: ') | list)
          + (gns3topo_run.result.errors | default([]) | map('regex_replace', '^', 'FEHLER: ') | list)
-         + ([] if gns3topo_run.result is defined else ['FEHLER: ' ~ (gns3topo_run.msg | default('Skript lief nicht'))]) }}
+         + ([] if gns3topo_run.result is defined else ['FEHLER: ' ~ (gns3topo_run.msg | default('Skript lief nicht'))])
+         + (gns3topo_run.error | default([]) | map(attribute='output') | map('regex_replace', '^', 'POWERSHELL: ') | list)
+         + ([] if gns3topo_run.result.errors is defined else ['FEHLER: Skript hat kein Ergebnis geliefert (siehe POWERSHELL oben)'])
+         + ((gns3topo_run.host_err | default('') | string).splitlines() | select | map('regex_replace', '^', 'STDERR: ') | list) }}
 
 - name: Ohne Fehler abgeschlossen
   ansible.builtin.assert:

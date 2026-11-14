@@ -8,5 +8,6 @@ all:
           hosts:
             win-client113:
               ansible_host: 10.0.76.113
+              gns3vm_desktop_user: Security
             #win-client114:
              # ansible_host: 10.0.76.114

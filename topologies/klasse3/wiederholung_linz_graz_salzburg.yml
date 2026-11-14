@@ -1,0 +1,391 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: Wiederholung_Linz_Graz_Salzburg
+klasse: 3
+beschreibung: Wiederholung Linz/Graz/Salzburg
+quelle: Wiederholung_Linz_Graz_Salzburg.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2000
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 46
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: webSalzburg, type: vpcs, x: 540, y: -477, symbol: ':/symbols/classic/server.svg', label: {x: 55, y: 23}}
+  - {name: dns-provider, type: iosv, x: -1135, y: -460, symbol: ':/symbols/classic/server.svg', label: {x: 55, y: 23}}
+  - {name: Salzburg_Produktion_1, type: vpcs, x: 532, y: -332, symbol: ':/symbols/classic/computer.svg', label: {x: 71, y: 18}}
+  - {name: SW-Salzburg, type: iosvl2, x: 325, y: -317, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -67, y: -25}}
+  - {name: R-Provider, type: iosv, x: -940, y: -302, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -8, y: -25}}
+  - {name: SW-Provider, type: ethernet_switch, x: -1140, y: -297, symbol: ':/symbols/classic/ethernet_switch.svg', label: {x: -11, y: 34}}
+  - {name: R-Salzburg, type: iosv, x: 45, y: -192, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -9, y: -25}}
+  - {name: Salzburg_Management_1, type: vpcs, x: 532, y: -187, symbol: ':/symbols/classic/computer.svg', label: {x: 71, y: 18}}
+  - {name: R-Linz, type: iosv, x: -455, y: -122, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 7, y: -25}}
+  - {name: SW-Linz, type: iosvl2, x: -448, y: 78, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 57, y: 12}}
+  - {name: Graz_PC_1, type: vpcs, x: 545, y: 154, symbol: ':/symbols/classic/computer.svg', label: {x: -9, y: 61}}
+  - {name: SW-Graz, type: iosvl2, x: 325, y: 157, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -8, y: 50}}
+  - {name: R-Graz, type: iosv, x: 45, y: 158, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 6, y: 58}}
+  - {name: webLinz, type: vpcs, x: -530, y: 268, symbol: ':/symbols/classic/server.svg', label: {x: -8, y: 72}}
+  - {name: Linz_Admin_1, type: vpcs, x: -712, y: 273, symbol: ':/symbols/classic/computer.svg', label: {x: -20, y: 61}}
+  - {name: Linz_Zentrale_1, type: vpcs, x: -362, y: 273, symbol: ':/symbols/classic/computer.svg', label: {x: -26, y: 61}}
+  - {name: Linz_Marketing_1, type: vpcs, x: -192, y: 273, symbol: ':/symbols/classic/computer.svg', label: {x: -32, y: 61}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [R-Provider, Gi0/0], b: [SW-Provider, Ethernet0]}
+  - {a: [dns-provider, Gi0/0], b: [SW-Provider, Ethernet1]}
+  - {a: [R-Provider, Gi0/1], b: [R-Linz, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-Linz, Gi0/2], b: [R-Salzburg, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-Linz, Gi0/3], b: [R-Graz, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-Graz, Gi0/2], b: [R-Salzburg, Gi0/2], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-Linz, Gi0/0], b: [SW-Linz, Gi0/0], style: {width: 4, type: solid}}
+  - {a: [SW-Linz, Gi0/1], b: [Linz_Admin_1, Ethernet0]}
+  - {a: [SW-Linz, Gi0/2], b: [webLinz, Ethernet0]}
+  - {a: [SW-Linz, Gi0/3], b: [Linz_Zentrale_1, Ethernet0]}
+  - {a: [SW-Linz, Gi1/0], b: [Linz_Marketing_1, Ethernet0]}
+  - {a: [R-Salzburg, Gi0/0], b: [SW-Salzburg, Gi0/0], style: {width: 4, type: solid}}
+  - {a: [SW-Salzburg, Gi0/1], b: [webSalzburg, Ethernet0]}
+  - {a: [SW-Salzburg, Gi0/2], b: [Salzburg_Produktion_1, Ethernet0]}
+  - {a: [SW-Salzburg, Gi0/3], b: [Salzburg_Management_1, Ethernet0]}
+  - {a: [R-Graz, Gi0/0], b: [SW-Graz, Gi0/0]}
+  - {a: [SW-Graz, Gi0/1], b: [Graz_PC_1, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -1195, y: -522, z: -1, rect: {w: 380, h: 400, fill: '#f8cecc', stroke: '#b85450', stroke_width: 2}}
+  - {x: -765, y: -177, z: -1, rect: {w: 690, h: 700, fill: '#d5e8d4', stroke_width: 2, stroke: '#82b366'}}
+  - {x: -35, y: -522, z: -1, rect: {w: 830, h: 505, fill: '#ffe6cc', stroke: '#d79b00', stroke_width: 2}}
+  - {x: -35, y: 38, z: -1, rect: {w: 830, h: 330, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -1195, y: -574, z: 3, text: 'Wiederholungsübung – Routing, VLAN, DHCP   (Linz · Graz · Salzburg)          Name: ________________________', font: {family: Arial, size: 15.0, bold: true}, w: 1174, h: 32}
+  - {x: -1183, y: -514, z: 3, text: PROVIDER, font: {family: Arial, size: 13.0, bold: true}, w: 106, h: 29}
+  - {x: -763, y: -154, z: 3, text: Standort LINZ, font: {family: Arial, size: 13.0, bold: true}, w: 132, h: 29}
+  - {x: -23, y: -514, z: 3, text: Standort SALZBURG, font: {family: Arial, size: 13.0, bold: true}, w: 194, h: 29}
+  - {x: 115, y: 46, z: 3, text: Standort GRAZ, font: {family: Arial, size: 13.0, bold: true}, w: 144, h: 29}
+  - x: -1183
+    y: -207
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 241
+    h: 55
+    text: |-
+      LAN-Provider: 30.40.50.64/27
+      R-Provider:  Gi0/0 = .65   Gi0/1 = .18
+      dns-provider:  Gi0/0 = .70
+  - x: -755
+    y: -97
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 213
+    h: 70
+    text: |-
+      Gi0/0: Trunk zu SW-Linz
+      Gi0/1: 148.121.23.17  (Provider)
+      Gi0/2: 33.44.0.2  (V1)
+      Gi0/3: 33.44.0.6  (V2)
+  - {x: -755, y: 8, z: 2, rect: {w: 270, h: 115, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -748
+    y: 15
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 257
+    h: 101
+    text: |-
+      Jeweils höchste IP-Adressen für die
+      3 Subinterfaces von R-Linz eintragen:
+    
+      gi0/0.10   ________________
+      gi0/0.20   ________________
+      gi0/0.99   ________________  (Native)
+  - x: -743
+    y: 363
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 126
+    h: 39
+    text: |-
+      VLAN 99  |  DHCP
+      SW-Linz Gi0/1
+  - x: -588
+    y: 368
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 166
+    h: 39
+    text: |-
+      VLAN 10  |  statisch .161
+      SW-Linz Gi0/2
+  - x: -393
+    y: 363
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 126
+    h: 39
+    text: |-
+      VLAN 10  |  DHCP
+      SW-Linz Gi0/3
+  - x: -223
+    y: 363
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 126
+    h: 39
+    text: |-
+      VLAN 20  |  DHCP
+      SW-Linz Gi1/0
+  - x: -755
+    y: 438
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 290
+    h: 55
+    text: |-
+      VLAN 10 ZENTRALE:  77.88.99.160/27
+      VLAN 20 MARKETING:  77.88.99.192/29
+      VLAN 99 ADMIN (Native):  77.88.99.128/28
+  - {x: -23, y: -480, z: 2, rect: {w: 292, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -16
+    y: -473
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 278
+    h: 86
+    text: |-
+      Jeweils höchste IP-Adressen für die
+      2 Subinterfaces von R-Salzburg eintragen:
+    
+      gi0/0.40   ________________
+      gi0/0.99   ________________  (Native)
+  - x: 103
+    y: -130
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 193
+    h: 55
+    text: |-
+      Gi0/0: Trunk zu SW-Salzburg
+      Gi0/1: 33.44.0.1  (V1)
+      Gi0/2: 33.44.0.10  (V3)
+  - x: 595
+    y: -425
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 134
+    h: 39
+    text: |-
+      VLAN 40  |  statisch
+      SW-Salzburg Gi0/1
+  - x: 603
+    y: -286
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 131
+    h: 39
+    text: |-
+      VLAN 40  |  DHCP
+      SW-Salzburg Gi0/2
+  - x: 603
+    y: -141
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 131
+    h: 39
+    text: |-
+      VLAN 99  |  DHCP
+      SW-Salzburg Gi0/3
+  - x: -23
+    y: 246
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 259
+    h: 55
+    text: |-
+      Gi0/0: ________________  (LAN-Graz)
+      Gi0/1: 33.44.0.5  (V2)
+      Gi0/2: 33.44.0.9  (V3)
+  - x: 525
+    y: 243
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 105
+    h: 39
+    text: |-
+      DHCP
+      SW-Graz Gi0/1
+  - {x: 265, y: 316, z: 3, text: 'LAN-Graz: 77.88.99.32/28  (VLAN 1)', font: {family: Arial, size: 10.0, bold: true}, w: 247, h: 24}
+  - {x: -750, y: -260, z: 3, text: 'Verbindung_Provider: 148.121.23.16/30', font: {family: Arial, size: 10.0, bold: true}, w: 273, h: 24}
+  - {x: -235, y: -172, z: 3, text: 'V1: 33.44.0.0/30', font: {family: Arial, size: 10.0, bold: true}, w: 114, h: 24}
+  - {x: -290, y: -58, z: 3, text: 'V2: 33.44.0.4/30', font: {family: Arial, size: 10.0, bold: true}, w: 114, h: 24}
+  - {x: 90, y: -4, z: 3, text: 'V3: 33.44.0.8/30', font: {family: Arial, size: 10.0, bold: true}, w: 114, h: 24}
+  - {x: -775, y: -522, z: 2, rect: {w: 504, h: 223, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -768
+    y: -515
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 491
+    h: 210
+    text: |-
+      DNS-Server für alle LANs: 30.40.50.70
+    
+      DHCP-Server Router R-LINZ:
+           POOL-LINZ-ZENTRALE,  POOL-LINZ-MARKETING,
+           POOL-LINZ-ADMIN,  POOL-GRAZ
+      DHCP-Server Router R-SALZBURG:
+           POOL-SALZBURG-PRODUKTION,  POOL-SALZBURG-MANAGEMENT
+      R-Graz: DHCP-Relay zum Router R-Linz (33.44.0.6)
+    
+      Konfigurieren Sie am Router R-Provider zwei statische
+      Summenrouten (jeweils Exit-Interface angeben), um die
+      LANs in Linz, Graz und Salzburg sowie V1, V2 und V3
+      zu erreichen:   77.88.99.0/24   und   33.44.0.0/28
+  - {x: -1195, y: -97, z: 2, rect: {w: 370, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1188
+    y: -90
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 313
+    h: 86
+    text: |-
+      Das Netzwerk 148.121.23.16/30 nicht mit RIPv2
+      verteilen, sondern eine statische Default-Route
+      (Exit-Interface Gi0/1) am Router R-Linz zum
+      Router R-Provider konfigurieren.
+      Diese Default-Route mit RIPv2 verteilen!
+  - {x: -1195, y: 16, z: 2, rect: {w: 370, h: 115, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1188
+    y: 23
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 321
+    h: 101
+    text: |-
+      SW-Linz soll mit der niedrigsten IP-Adresse im
+      VLAN 99 (ADMIN) statisch konfiguriert werden.
+      Tragen Sie die Adresse unten ein. Vergessen Sie
+      nicht, auch ein Default-Gateway zu konfigurieren.
+    
+      SW-Linz:  ______________________
+  - {x: -1195, y: 145, z: 2, rect: {w: 370, h: 285, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1188
+    y: 152
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 336
+    h: 271
+    text: |-
+      AUFGABEN
+      1. Grundkonfiguration aller Router und Switches:
+          Hostname, Console + VTY 0-15 mit Pwd 4xF,
+          enable secret 4xF,
+          Banner: Privates System - Logoff!
+      2. VLANs: SW-Linz 10/20/99, SW-Salzburg 40/99,
+          Trunk mit Native VLAN 99
+      3. Router-on-a-Stick an R-Linz und R-Salzburg
+      4. IP-Konfig: Switches (SVI + Gateway),
+          webSalzburg statisch, R-Graz Gi0/0
+      5. RIPv2 an R-Linz, R-Salzburg, R-Graz:
+          no auto-summary, keine Updates in die LANs
+      6. Default-Route R-Linz, Summenrouten R-Provider
+      7. DHCP-Server mit excluded-address und DNS,
+          DHCP-Relay an R-Graz
+      8. Test: DHCP-Clients, Ping zwischen allen
+          Geräten, ping webLinz / ping webSalzburg
+  - {x: -1195, y: 444, z: 2, rect: {w: 370, h: 130, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1188
+    y: 451
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 344
+    h: 117
+    text: |-
+      HINWEISE GNS3 / IOSv
+      rot = Verbindungsnetze,  dick = Trunk
+      IOSv hat keine Serial-Interfaces, alle Links sind Gi.
+      Vorkonfiguration: Datei Startkonfiguration.txt
+      IOSvL2-Trunk: zuerst  switchport trunk
+          encapsulation dot1q,  dann  switchport mode trunk
+      Portnamen einblenden: View > Show interface labels
+  - {x: 835, y: -522, z: 2, rect: {w: 360, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: -515
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 272
+    h: 86
+    text: |-
+      77.88.99. ________ /28
+      VLAN 40 (PRODUKTION)
+    
+      Tragen Sie oberhalb die Netzadresse ein,
+      die an LAN-Graz unmittelbar anschließt.
+  - {x: 835, y: -409, z: 2, rect: {w: 360, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: -402
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 272
+    h: 86
+    text: |-
+      77.88.99. ________ /29
+      VLAN 99 (MANAGEMENT)
+    
+      Tragen Sie oberhalb die Netzadresse ein,
+      die an VLAN 40 unmittelbar anschließt.
+  - {x: 835, y: -295, z: 2, rect: {w: 360, h: 84, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: -288
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 265
+    h: 70
+    text: |-
+      webSalzburg: Niedrigste IP-Adresse aus
+      VLAN 40 (statische IP-Konfiguration):
+    
+      ______________________
+  - {x: 835, y: -197, z: 2, rect: {w: 360, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: -190
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 328
+    h: 86
+    text: |-
+      SW-Salzburg soll mit der niedrigsten IP-Adresse
+      im VLAN 99 (MANAGEMENT) statisch konfiguriert
+      werden. Default-Gateway nicht vergessen!
+    
+      ______________________
+  - {x: 835, y: 38, z: 2, rect: {w: 360, h: 115, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: 45
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 321
+    h: 101
+    text: |-
+      SW-Graz soll mit der niedrigsten IP-Adresse
+      statisch konfiguriert werden (VLAN 1).
+      Tragen Sie die Adresse unten ein. Vergessen Sie
+      nicht, auch ein Default-Gateway zu konfigurieren.
+    
+      ______________________
+  - {x: 835, y: 167, z: 2, rect: {w: 360, h: 84, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 842
+    y: 174
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 253
+    h: 70
+    text: |-
+      R-Graz Gi0/0: höchste IP-Adresse aus
+      LAN-Graz eintragen:
+    
+      ______________________

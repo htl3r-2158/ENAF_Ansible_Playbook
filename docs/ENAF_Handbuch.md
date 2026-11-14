@@ -225,7 +225,8 @@ Kabel an den richtigen Ports stecken („falscher Port“, „Kabel fehlt“).
 `semaphore/enaf_projekt.yml` beschreibt Reiter, Templates und Formularfelder. Template **ENAF Semaphore einrichten**:
 erst *Nur Vorschau* (zeigt NEU / GEÄNDERT / OK), dann *Anwenden*. Die Datei enthält **alle** Templates des Teams
 (Henry H1/H2, Mattias H3/H4, Laurin H5–H7) genau so wie im Schul-Semaphore – eine Neuinstallation hat damit dasselbe
-Projekt. Wer ein Template in der Oberfläche ändert, trägt die Änderung auch dort ein, sonst setzt *Anwenden* sie
+Projekt. Auch die Variable Groups (`windows`, `ENAF Secrets`, `standard`) stehen dort: fehlende werden angelegt,
+bestehende nie verändert (Secrets/Passwörter nur in der Oberfläche eintragen). Wer ein Template in der Oberfläche ändert, trägt die Änderung auch dort ein, sonst setzt *Anwenden* sie
 zurück (die Vorschau zeigt das als GEÄNDERT). Auf einer bestehenden Installation braucht das
 Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü → API Tokens).
 

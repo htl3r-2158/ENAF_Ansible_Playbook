@@ -141,6 +141,28 @@ class TestPlan(unittest.TestCase):
         self.assertFalse(any(a['method'] == 'PUT' for a in off['actions']))
 
 
+class TestVariablenGruppen(unittest.TestCase):
+    def test_missing_groups_created_existing_untouched(self):
+        cur = current()
+        self.assertEqual(S.enaf_sem_env_actions(CONFIG, cur, OPT), [])        # alle da -> nichts
+        cur['environments'] = [e for e in cur['environments'] if e['name'] != 'standard']
+        act = S.enaf_sem_env_actions(CONFIG, cur, OPT)
+        self.assertEqual([a['body']['name'] for a in act], ['standard'])
+        self.assertTrue(all(a['method'] == 'POST' for a in act))
+        self.assertNotIn('secrets', act[0]['body'])
+
+    def test_preview_without_group_is_no_error(self):
+        cur = current()
+        cur['environments'] = [e for e in cur['environments'] if e['name'] != 'standard']
+        self.assertEqual(S.enaf_sem_plan(CONFIG, cur, enums(), dict(OPT, views_pending=True))['errors'], [])
+        self.assertTrue(S.enaf_sem_plan(CONFIG, cur, enums(), OPT)['errors'])   # beim Anwenden muss sie da sein
+
+    def test_no_secrets_in_config(self):
+        for g in CONFIG['variablen_gruppen']:
+            for k in (g.get('variablen') or {}):
+                self.assertNotRegex(k.lower(), 'pass|secret|token|key')
+
+
 class TestAlleTemplates(unittest.TestCase):
     """enaf_projekt.yml enthaelt alle Templates des Teams (Henry H1/H2, Mattias H3/H4, Laurin H5-H7)."""
 

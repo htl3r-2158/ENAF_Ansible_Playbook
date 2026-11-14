@@ -78,6 +78,23 @@ def enaf_sem_view_actions(config, current, options):
     return actions
 
 
+def enaf_sem_env_actions(config, current, options):
+    """Fehlende Variable Groups (variablen_gruppen) anlegen. Bestehende werden NIE veraendert - Werte und
+    Secrets (Passwoerter) pflegt der Admin in der Oberflaeche; ins Repository kommen keine Secrets."""
+    pid = options['project_id']
+    have = _by_name(current.get('environments'))
+    actions = []
+    for g in config.get('variablen_gruppen', []) or []:
+        if g['name'] in have:
+            continue
+        body = {'project_id': pid, 'name': g['name'],
+                'json': json.dumps(g.get('variablen') or {}, ensure_ascii=False),
+                'env': json.dumps(g.get('umgebung') or {}, ensure_ascii=False)}
+        actions.append({'method': 'POST', 'path': '/project/%s/environment' % pid, 'status': [201, 204],
+                        'body': body, 'text': 'Variable Group anlegen: %s' % g['name']})
+    return actions
+
+
 def enaf_sem_plan(config, current, enums, options):
     pid = options['project_id']
     errors, actions, summary = [], [], []
@@ -90,7 +107,11 @@ def enaf_sem_plan(config, current, enums, options):
     prefix = options.get('name_prefix', '') or ''
     vprefix = options.get('view_prefix', '') or ''
 
+    declared_envs = [g['name'] for g in (config.get('variablen_gruppen') or [])]
+
     def ref(kind, table, name, tpl):
+        if name not in table and kind == 'Variable Group' and name in declared_envs and options.get('views_pending'):
+            return None     # Vorschau: wird beim Anwenden vorher angelegt
         if name not in table:
             errors.append('%s: %s "%s" gibt es in Semaphore nicht' % (tpl, kind, name))
             return None
@@ -243,4 +264,5 @@ def enaf_sem_enum_merge(repo, server):
 class FilterModule(object):
     def filters(self):
         return {'enaf_sem_plan': enaf_sem_plan, 'enaf_sem_view_actions': enaf_sem_view_actions,
+                'enaf_sem_env_actions': enaf_sem_env_actions,
                 'enaf_sem_enum': enaf_sem_enum, 'enaf_sem_enum_merge': enaf_sem_enum_merge}

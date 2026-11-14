@@ -402,3 +402,13 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
 7. Installer: Variable Group `standard` (Template „Update“). CI prüft die neuen Reiter und Team-Templates.
 
 **Nicht gemacht:** in Semaphore selbst nichts geändert; Henrys/Mattias' Playbooks unverändert.
+
+## 15. Variable Groups in `enaf_projekt.yml` (14.11.2026)
+**Auftrag:** Variable Group `standard` auch in der Projektdatei anlegen, damit alles gleich funktioniert.
+
+- Neuer Abschnitt `variablen_gruppen` (windows, ENAF Secrets, standard) mit Variablen/Umgebung ohne Secrets.
+- Planer `enaf_sem_env_actions`: legt nur **fehlende** Gruppen an; bestehende werden nie geändert, weil dort
+  Passwörter/Secrets stehen, die nur in der Oberfläche gepflegt werden (Datenschutz/Sicherheit).
+- Vorschau meldet keinen Fehler, wenn eine Gruppe erst beim Anwenden entsteht; Anwenden legt sie vor den Templates an.
+- „ENAF Semaphore API“ bleibt beim Installer (braucht ein API-Token, das ich nicht erzeuge).
+- Prüfung gegen den Live-Stand: alle drei Gruppen existieren → keine Aktion. Unit-Tests 56/56.

@@ -20,8 +20,7 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
    **15 min ohne Benutzereingabe in den Standby** – auch mitten in einem Ansible-Lauf (WinRM hält ihn nicht wach).
    Dann ist er bis zum Aufwecken weg. Vorschlag für die Client-Vorbereitung (H1):
    `powercfg /change standby-timeout-ac 0` und `powercfg /change hibernate-timeout-ac 0`.
-   Ich habe am Client nichts dauerhaft geändert; für den Test hält ihn ein Hintergrundprozess 90 min wach
-   (`tests/e2e/e2e_wachhalten.yml`).
+   Ich habe am Client nichts dauerhaft geändert (das Wachhalte-Testplaybook ist seit 14.11.2026 entfernt).
 6. **Zeitzone des UCS-Clients** ist UTC−8 (Pacific) statt Mitteleuropa – Zeitstempel am PC liegen 9 h daneben.
    Vorschlag für H1: `Set-TimeZone -Id 'W. Europe Standard Time'`.
 7. **H1-Deploy und Remote-GNS3-VM:** `h1_deploy_gns3vm_v4/v6` setzen in GNS3 fest `engine: vmware` (lokale VM);

@@ -353,3 +353,17 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
 - **Nebenbefund (Lauf #97, H6):** In der Variable Group „windows“ steht noch `enaf_eval_project_name =
   ENAF_Durchlauf_NovaTech` aus dem Durchlauf (Abschnitt 10) → die Auswertung sucht das alte Projekt. Eintrag
   entfernen, dann wird wieder das geöffnete Projekt genommen.
+
+## 12. Aufräumen: nur noch Team-Templates (14.11.2026)
+
+- **Vorgabe von Laurin:** keine eigenen Test-Playbooks, Lösungen nur über Mattias' „Backup“/„Config-Recovery“
+  einspielen, Änderungen nur in den Zielen H5–H7.
+- **Anlass:** Für eine neue NovaTech-Erfassung hatte ich ein eigenes Testprojekt `ENAF_E2E_NovaTech` aufgebaut
+  (Henrys H2, Lauf #116) und mit dem TEST-Template (H4-Playbook + eigene Lösungsdateien, #117) und dem eigenen
+  VPCS-Playbook (#119) befüllt. H4 kam nur bei 2 von 8 Geräten sauber durch, die Auswertung ergab 68/95 (#120).
+- **Entfernt:** Testprojekt `ENAF_E2E_NovaTech` (Henrys H2_Delete, #121), in Semaphore die TEST-Templates #18–#23,
+  das Repository „ENAF Test-Branch“ und der Reiter „TEST“; im Repo `tests/e2e/` und `tests/durchlauf/`
+  (samt `tests/unit/test_durchlauf.py`). Die CI-Tests der Auswertung (`tests/unit`, `tests/sim`) bleiben.
+- **Nebenbefund:** Erfassung #106 (13.11.) stammt aus einem Teilstand (keine PCs, Pings, Banner; 52 statt 95 Punkte)
+  und ersetzt das Repo-Schema deshalb nicht. Eine neue Erfassung braucht eine vollständige Musterlösung am Gerät,
+  eingespielt über „Config-Recovery“ aus einer „Backup“-Sicherung.

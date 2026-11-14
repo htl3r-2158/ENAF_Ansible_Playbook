@@ -12,7 +12,7 @@ Stand: 12.11.2026, nach dem Ende-zu-Ende-Test am UCS-Client · Branch `feature/h
 | A – Ansible | ansible-core 2.20 (WSL, CI) mit simulierten PCs | `tests/sim/inventory.yml` + `tests/sim/make_state.py` |
 | S – Semaphore | lokale Semaphore 2.19.17 (WSL) und Team-Semaphore 2.19.17 | Templates/Tasks |
 | P – Produkt | GitHub Actions Ubuntu 24.04 mit Docker | CI-Job `produkt` |
-| E – Ende-zu-Ende | UCS-Client (Windows 11, GNS3 2.2.61, GNS3-VM auf ESXi, IOSv 15.9 / IOSvL2 / VPCS) über Team-Semaphore | `tests/e2e/README.md` |
+| E – Ende-zu-Ende | UCS-Client (Windows 11, GNS3 2.2.61, GNS3-VM auf ESXi, IOSv 15.9 / IOSvL2 / VPCS) über Team-Semaphore | entfernt am 14.11.2026 (nur Team-Templates) |
 
 ## A. Auswertung (H6/O4)
 
@@ -96,7 +96,7 @@ Stand: 12.11.2026, nach dem Ende-zu-Ende-Test am UCS-Client · Branch `feature/h
 
 ## E. Ende-zu-Ende am UCS-Client (echte Geräte)
 
-Ablauf: `tests/e2e/README.md`. Projekt `ENAF_E2E_NovaTech` (NovaTech, x = 5), Übungspasswort `cisco`.
+Ablauf: ehemals `tests/e2e/` (am 14.11.2026 entfernt, Ergebnisse bleiben hier dokumentiert). Projekt `ENAF_E2E_NovaTech` (NovaTech, x = 5), Übungspasswort `cisco`.
 
 | ID | Schritt | Erwartet | Ergebnis | Semaphore-Task |
 |---|---|---|---|---|
@@ -193,7 +193,7 @@ stehen in `docs/Abhaengigkeiten_Team.md` (Standby/Zeitzone am Client, H4 und Ban
 
 ## J. Durchlauf mit den Team-Skripten (NovaTech, x = 12)
 
-Ablauf, Dateien und Details: `tests/durchlauf/README.md`. Projekt `ENAF_Durchlauf_NovaTech`, Konfigurationen als
+Ablauf und Dateien: ehemals `tests/durchlauf/` (am 14.11.2026 entfernt). Projekt `ENAF_Durchlauf_NovaTech`, Konfigurationen als
 `.cfg` (Router/Switches, Format der H3-Sicherung) und `.vpc` (Endgeräte) unter `tests/durchlauf/win-client/…`.
 
 | ID | Schritt (Skript, Ziel) | Erwartet | Ergebnis | Semaphore-Task |

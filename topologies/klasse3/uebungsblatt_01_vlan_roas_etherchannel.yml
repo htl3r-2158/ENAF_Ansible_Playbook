@@ -1,0 +1,355 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: Uebungsblatt_01_VLAN_RoaS_EtherChannel
+klasse: 3
+beschreibung: Übungsblatt 01 VLAN, Router-on-a-Stick, EtherChannel
+quelle: Uebungsblatt_01_VLAN_RoaS_EtherChannel.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2000
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 42
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: R1, type: iosv, x: -134, y: -451, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 20, y: -25}}
+  - {name: PC0, type: vpcs, x: -633, y: -242, symbol: ':/symbols/classic/computer.svg', label: {x: 15, y: 61}}
+  - {name: PC3, type: vpcs, x: 367, y: -242, symbol: ':/symbols/classic/computer.svg', label: {x: 15, y: 61}}
+  - {name: SW0, type: iosvl2, x: -126, y: -127, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -41, y: -19}}
+  - {name: SW1, type: iosvl2, x: -466, y: 233, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -45, y: 12}}
+  - {name: SW2, type: iosvl2, x: 214, y: 233, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 57, y: 12}}
+  - {name: PC2, type: vpcs, x: -743, y: 388, symbol: ':/symbols/classic/computer.svg', label: {x: 15, y: 61}}
+  - {name: PC1, type: vpcs, x: 477, y: 388, symbol: ':/symbols/classic/computer.svg', label: {x: 15, y: 61}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [R1, Gi0/0], b: [SW0, Gi0/0], style: {width: 3, type: solid}}
+  - {a: [SW0, Gi0/1], b: [SW1, Gi0/1], style: {width: 3, type: solid}}
+  - {a: [SW0, Gi0/2], b: [SW1, Gi0/2], style: {width: 3, type: solid}}
+  - {a: [SW0, Gi0/3], b: [SW2, Gi0/3], style: {width: 3, type: solid}}
+  - {a: [SW0, Gi1/0], b: [SW2, Gi1/0], style: {width: 3, type: solid}}
+  - {a: [SW1, Gi0/3], b: [SW2, Gi0/1], style: {width: 3, type: solid}}
+  - {a: [SW1, Gi1/0], b: [SW2, Gi0/2], style: {width: 3, type: solid}}
+  - {a: [SW0, Gi1/2], b: [PC3, Ethernet0]}
+  - {a: [SW0, Gi1/3], b: [PC0, Ethernet0]}
+  - {a: [SW1, Gi1/1], b: [PC2, Ethernet0]}
+  - {a: [SW2, Gi1/1], b: [PC1, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -241, y: -523, z: -1, rect: {w: 500, h: 185, fill: '#f8cecc', stroke: '#b85450', stroke_width: 2}}
+  - {x: -781, y: -333, z: -1, rect: {w: 360, h: 235, fill: '#ffe6cc', stroke: '#d79b00', stroke_width: 2}}
+  - {x: 219, y: -333, z: -1, rect: {w: 360, h: 235, fill: '#d5e8d4', stroke: '#82b366', stroke_width: 2}}
+  - {x: -901, y: 297, z: -1, rect: {w: 380, h: 240, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 2}}
+  - {x: 319, y: 297, z: -1, rect: {w: 380, h: 240, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -1201, y: -615, z: 3, text: 'Übungsblatt 01 – VLANs, Router-on-a-Stick & EtherChannel        Name: ____________________    Klasse: ________    Datum: ________', font: {family: Arial, size: 15.0, bold: true}, w: 1410, h: 32}
+  - {x: -229, y: -515, z: 3, text: ROUTER, font: {family: Arial, size: 13.0, bold: true}, w: 87, h: 29}
+  - x: -769
+    y: -325
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 183
+    h: 43
+    text: |-
+      VLAN 20 – Verwaltung
+      192.168.2.0/24
+  - x: 231
+    y: -325
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 238
+    h: 43
+    text: |-
+      VLAN 10 – IT & Management
+      192.168.1.0/24  (Native VLAN)
+  - x: -889
+    y: 305
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 156
+    h: 43
+    text: |-
+      VLAN 30 – Vertrieb
+      192.168.3.0/24
+  - x: 534
+    y: 305
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 156
+    h: 43
+    text: |-
+      VLAN 40 – Technik
+      192.168.4.0/24
+  - {x: -149, y: -370, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -93, y: -178, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -247, y: -79, z: 3, text: 'Gi0/1, Gi0/2', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: -451, y: 137, z: 3, text: 'Gi0/1, Gi0/2', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: -33, y: -79, z: 3, text: 'Gi0/3, Gi1/0', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: 171, y: 137, z: 3, text: 'Gi0/3, Gi1/0', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: -365, y: 275, z: 3, text: 'Gi0/3, Gi1/0', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: 84, y: 275, z: 3, text: 'Gi0/1, Gi0/2', font: {family: Arial, size: 9.0}, w: 79, h: 22}
+  - {x: -211, y: -110, z: 3, text: Gi1/3, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -31, y: -110, z: 3, text: Gi1/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -604, y: 299, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 363, y: 299, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - x: -91
+    y: -266
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 161
+    h: 39
+    text: |-
+      Trunk, Native VLAN 10
+      kein DTP (Router)
+  - x: -274
+    y: 110
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 118
+    h: 39
+    text: |-
+      Trunk, Native 10
+      Bonus: Po1
+  - x: -45
+    y: 110
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 118
+    h: 39
+    text: |-
+      Trunk, Native 10
+      Bonus: Po3
+  - {x: -210, y: 214, z: 3, text: 'Trunk, Native 10  |  Bonus: Po2', font: {family: Arial, size: 10.0, bold: true}, w: 218, h: 24}
+  - x: -51
+    y: -468
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 228
+    h: 86
+    text: |-
+      Gi0/0.10:  192.168.1.1/24  (Native)
+      Gi0/0.20:  192.168.2.1/24
+      Gi0/0.30:  192.168.3.1/24
+      Gi0/0.40:  192.168.4.1/24
+      DHCP-Server für alle VLANs
+  - x: 89
+    y: -91
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 247
+    h: 70
+    text: |-
+      SW0  |  SVI VLAN 10: 192.168.1.2/24
+      Gateway: 192.168.1.1
+      Root Bridge (Prio 4096)
+      Bonus: VTP-Server
+  - x: -411
+    y: 312
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 247
+    h: 55
+    text: |-
+      SW1  |  SVI VLAN 10: 192.168.1.3/24
+      Gateway: 192.168.1.1
+      Bonus: VTP-Client
+  - x: -27
+    y: 312
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 247
+    h: 55
+    text: |-
+      SW2  |  SVI VLAN 10: 192.168.1.4/24
+      Gateway: 192.168.1.1
+      Bonus: VTP-Client
+  - x: -703
+    y: -154
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 205
+    h: 39
+    text: |-
+      DHCP  (Adresse ab .11)
+      Access VLAN 20  |  SW0 Gi1/3
+  - x: 297
+    y: -154
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 205
+    h: 39
+    text: |-
+      DHCP  (Adresse ab .11)
+      Access VLAN 10  |  SW0 Gi1/2
+  - x: -813
+    y: 476
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 205
+    h: 39
+    text: |-
+      DHCP  (Adresse ab .11)
+      Access VLAN 30  |  SW1 Gi1/1
+  - x: 407
+    y: 476
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 205
+    h: 39
+    text: |-
+      DHCP  (Adresse ab .11)
+      Access VLAN 40  |  SW2 Gi1/1
+  - {x: -1201, y: -563, z: 2, rect: {w: 339, h: 115, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -1194
+    y: -556
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 326
+    h: 101
+    text: |-
+      AUSGANGSSITUATION
+      NetSolutions GmbH, neuer Standort mit 3 Etagen.
+      Abteilungen in eigenen VLANs, aber sie sollen
+      miteinander kommunizieren können.
+      Redundante Doppelleitungen zwischen den
+      Switches: keine Schleifen, ideal gebündelt.
+  - {x: -1201, y: -434, z: 2, rect: {w: 402, h: 92, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -1194
+    y: -427
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 389
+    h: 78
+    text: |-
+      VLAN  Name    Netz            Abteilung
+      10    VLAN10  192.168.1.0/24  IT & Mgmt (Native)
+      20    VLAN20  192.168.2.0/24  Verwaltung
+      30    VLAN30  192.168.3.0/24  Vertrieb
+      40    VLAN40  192.168.4.0/24  Technik
+  - {x: -1201, y: -329, z: 2, rect: {w: 413, h: 501, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1194
+    y: -322
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 399
+    h: 488
+    text: |-
+      AUFGABEN   (nach jedem Teil: running- → startup-config)
+    
+      Teil 1 – Grundkonfiguration R1, SW0, SW1, SW2  (10 P.)
+         Hostnamen R1, SW0, SW1, SW2
+         DNS-Auflösung von Tippfehlern deaktivieren
+         verschlüsseltes Enable-Passwort: class
+         Console + alle VTY: Passwort cisco, Login aktiv
+         alle Klartext-Passwörter verschlüsseln
+         Banner MOTD: Nur autorisierter Zugriff!
+    
+      Teil 2 – VLANs und Trunks  (25 P.)
+         VLANs 10, 20, 30, 40 mit Namen VLAN10 … VLAN40
+         Access-Ports laut Porttabelle
+         alle Switch-Verbindungen + zu R1: Trunk, Native 10
+         Trunk SW0 – R1: kein DTP aushandeln
+         je Switch: SVI VLAN 10 + Default-Gateway
+    
+      Teil 3 – Spanning Tree  (15 P.)
+         Rapid-PVST+ auf allen Switches
+         SW0 = Root Bridge für VLAN 10–40 (Priorität 4096)
+         PortFast + BPDU Guard nur an den PC-Ports
+    
+      Teil 4 – Inter-VLAN-Routing und DHCP auf R1  (30 P.)
+         Router-on-a-Stick auf Gi0/0: .10, .20, .30, .40
+         VLAN 10 ist das Native VLAN
+         Gateway-Adresse = .1 des jeweiligen VLANs
+         pro VLAN .1 bis .10 von DHCP ausschließen
+         DHCP-Pools VLAN10 … VLAN40 mit Netz + Default Router
+         alle PCs auf DHCP umstellen
+    
+      End-to-End-Konnektivität  (20 P.)
+  - {x: 759, y: -563, z: 2, rect: {w: 430, h: 175, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 766
+    y: -556
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 373
+    h: 162
+    text: |-
+      PORT- UND VERBINDUNGSTABELLE (GNS3)
+      Gerät Port          Gegenstelle      Modus
+      SW0   Gi0/0         R1 Gi0/0         Trunk
+      SW0   Gi0/1, Gi0/2  SW1 Gi0/1, Gi0/2 Trunk
+      SW0   Gi0/3, Gi1/0  SW2 Gi0/3, Gi1/0 Trunk
+      SW0   Gi1/2         PC3              Access 10
+      SW0   Gi1/3         PC0              Access 20
+      SW1   Gi0/3, Gi1/0  SW2 Gi0/1, Gi0/2 Trunk
+      SW1   Gi1/1         PC2              Access 30
+      SW2   Gi1/1         PC1              Access 40
+      Alle Trunks: Native VLAN 10
+  - {x: 759, y: -374, z: 2, rect: {w: 430, h: 161, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 766
+    y: -367
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 379
+    h: 148
+    text: |-
+      BONUS A – VTP  (+10 P.)
+         Domain HTL3R, Passwort cisco, Version 2
+         SW0 = VTP-Server,  SW1 + SW2 = VTP-Clients
+         VLANs nur auf SW0 anlegen, auf SW1/SW2 prüfen
+    
+      BONUS B – EtherChannel mit LACP  (+15 P.)
+         Doppelleitungen per LACP (active) bündeln
+         SW0–SW1 = Po1,  SW1–SW2 = Po2,  SW0–SW2 = Po3
+         jeder Port-Channel: Trunk mit Native VLAN 10
+  - {x: 759, y: -199, z: 2, rect: {w: 430, h: 161, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 766
+    y: -192
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 289
+    h: 148
+    text: |-
+      SELBSTKONTROLLE
+      [  ]  show vlan brief
+      [  ]  show interfaces trunk
+      [  ]  show spanning-tree   (SW0 = Root)
+      [  ]  show ip interface brief   (R1)
+      [  ]  PCs: show ip   (Adresse ab .11)
+      [  ]  Ping PC ↔ PC und zu allen Switch-SVIs
+      [  ]  Bonus: show vtp status,
+               show etherchannel summary
+  - {x: 759, y: -23, z: 2, rect: {w: 442, h: 161, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 766
+    y: -16
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 428
+    h: 148
+    text: |-
+      HINWEISE GNS3 / IOSv
+      dick = Trunk,  dünn = Access-Port
+      Portnamen GNS3 statt Packet Tracer:
+         SW0 Gig0/1 → Gi0/0,   Fa0/1 … Fa0/3 → Gi0/1 … Gi0/3
+         Fa0/4 → Gi1/0,  Fa0/5 → Gi1/1,  Fa0/6 → Gi1/2,  Fa0/7 → Gi1/3
+      IOSvL2-Trunk: zuerst  switchport trunk
+         encapsulation dot1q,  dann  switchport mode trunk
+      PCs (VPCS): ip dhcp, show ip, ping
+      Portnamen einblenden: View > Show interface labels
+  - {x: -481, y: 562, z: 2, rect: {w: 371, h: 53, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -474
+    y: 569
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 357
+    h: 39
+    text: |-
+      Ziel: Jeder PC erreicht jeden anderen PC per Ping,
+      und alle Switch-SVIs sind von jedem PC erreichbar.

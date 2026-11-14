@@ -167,6 +167,7 @@
         - {name: windows, body: {name: windows, json: '{"windows_user": "ansible"}',
                                  env: '{"ANSIBLE_CALLBACK_RESULT_FORMAT": "yaml"}'}}
         - {name: ENAF Secrets, body: {name: ENAF Secrets, json: '{}', env: '{"ANSIBLE_CALLBACK_RESULT_FORMAT": "yaml"}'}}
+        - {name: standard, body: {name: standard, json: '{}', env: '{}'}}       # Template "Update" (Server)
       loop_control: {label: "{{ item.name }}"}
       when: item.name not in have_env
 

@@ -2,22 +2,36 @@
 # Wird von playbooks/enaf_semaphore_setup.yml ueber die Semaphore-API angewendet (idempotent).
 # Aendern -> committen -> Template "ENAF Semaphore einrichten" starten (erst mit Vorschau, dann anwenden).
 #
-# Survey-Auswahllisten:  werte: "@topologien"   -> alle Dateien unter topologies/   (H2)
-#                        werte: "@auswertungen" -> alle Dateien unter evaluation/   (H6)
-# Neue Topologie/Bewertung committen + Setup laufen lassen = erscheint im Dropdown (kein Klicken in Semaphore).
+# Survey-Auswahllisten:  werte: "@topologien"     -> alle Dateien unter topologies/ im Repository   (H2)
+#                        werte: "@lerntopologien" -> topologies/ im Repository + Aufgaben am Server  (Unterricht)
+#                        werte: "@auswertungen"   -> evaluation/ im Repository + Aufgaben am Server  (H6)
+# Aufgaben am Server entstehen mit "Neue Aufgabe aus Musterlösung" (ohne GitHub); danach Template
+# "Auswahllisten aktualisieren" starten = erscheint im Dropdown (kein Klicken in Semaphore).
 
 projekt: ENAF
 
-# Reiter (Views) in Semaphore, in dieser Reihenfolge
+# Vollstaendig: ALLE Templates des Projekts (Henry H1/H2, Mattias H3/H4, Laurin H5-H7) stehen hier -
+# Stand wie im Schul-Semaphore (UCS) am 14.11.2026. Templates ohne "ansicht" stehen nur im Reiter "All".
+# Wer ein Template in Semaphore aendert, traegt die Aenderung auch hier ein (sonst setzt "Anwenden" sie zurueck).
+
+# Reiter (Views) in Semaphore, in dieser Reihenfolge (Position 1, 2, ... wie im Schul-Semaphore)
 ansichten:
   - Unterricht
-  - H1
-  - H2
   - Auswertung
   - Aufgaben
-  - Konfigurationen
-  - Einrichtung
   - Server
+  - H1_GNS3VM
+  - H2_Topologie
+
+# Variable Groups: fehlende werden angelegt, bestehende NIE veraendert (Werte/Secrets pflegt der Admin in der
+# Oberflaeche). Keine Passwoerter hier eintragen! "ENAF Semaphore API" legt der Installer an (braucht ein Token).
+variablen_gruppen:
+  - name: windows
+    variablen: {windows_user: ansible}
+    umgebung: {ANSIBLE_CALLBACK_RESULT_FORMAT: yaml}
+  - name: ENAF Secrets              # H1: Secrets (z. B. Passwoerter) danach in der Oberflaeche eintragen
+    umgebung: {ANSIBLE_CALLBACK_RESULT_FORMAT: yaml}
+  - name: standard                  # Template "Update" (Server)
 
 # Gilt fuer alle Templates unten, sofern dort nicht anders angegeben (Namen wie in Semaphore)
 standard:
@@ -33,7 +47,7 @@ templates:
     beschreibung: >-
       Workflow H1/H2: PCs pruefen, Lerntopologie aufbauen und Geraete starten.
     survey:
-      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@lerntopologien", pflicht: true}
       - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
       - name: gns3topo_if_exists
         titel: Projekt existiert schon
@@ -57,54 +71,100 @@ templates:
         werte: [{name: Nein, value: "false"}, {name: Ja, value: "true"}]
         standard: "false"
 
-  # ------------------------------------------------------------------ H2: Lerntopologien (Lehrende/Test)
-  - name: H2_Check_Topologie
-    ansicht: H2
+  # ------------------------------------------------------------------ H1: PCs / GNS3 VM (Henry)
+  - name: H1 Check
+    playbook: playbooks/h1_check_client.yml
+    environment: [windows, ENAF Secrets]
+
+  - name: H1 v4
+    playbook: playbooks/h1_deploy_gns3vm_v4.yml
+    environment: [windows, ENAF Secrets]
+
+  - name: H1 v6
+    playbook: playbooks/h1_deploy_gns3vm_v6.yml
+    environment: [windows, ENAF Secrets]
+
+  - name: Windows Test
+    playbook: playbooks/win_test.yml
+
+  # ------------------------------------------------------------------ H2: Lerntopologien (Henry)
+  # Auswahlliste fest eingetragen wie im Schul-Semaphore (Henry pflegt sie). Mit werte: "@topologien" kaeme jede
+  # neue Datei unter topologies/ automatisch dazu (Absprache mit Henry).
+  - name: H2_Check_Topology
+    ansicht: H2_Topologie
     playbook: playbooks/h2_check_topology.yml
-    beschreibung: >-
-      Lerntopologie pruefen, aendert nichts: Datei fehlerfrei? GNS3 und GNS3 VM erreichbar, Templates und Images da?
     survey:
-      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
-      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
-      - name: gns3topo_images
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: &h2_topologien [
+          {name: "Klasse 1 – NovaTech", value: klasse1/plf_vorbereitung_novatech},
+          {name: "Klasse 1 – Statisches/Default Routing Berlin/Paris", value: klasse1/statisches_default_routing_berlin_paris},
+          {name: "Klasse 3 – Föderationsnetz Star Trek", value: klasse3/foederationsnetz_startrek},
+          {name: "Klasse 3 – Wiederholung Linz/Graz/Salzburg", value: klasse3/wiederholung_linz_graz_salzburg},
+          {name: "Klasse 3 – Übungsblatt 01 VLAN/RoaS/EtherChannel", value: klasse3/uebungsblatt_01_vlan_roas_etherchannel}], pflicht: true}
+      - &h2_images
+        name: gns3topo_images
         titel: Images
         typ: enum
         werte: [{name: "UCS (Windows-VM, GNS3 VM am Blade)", value: ucs},
                 {name: "Labor (Lab-PCs, Echtgeräte)", value: labor}]
         standard: ucs
 
-  - name: H2_Build_Topologie
-    ansicht: H2
+  - name: H2_Build_Topology
+    ansicht: H2_Topologie
     playbook: playbooks/h2_deploy_topology.yml
-    beschreibung: >-
-      Lerntopologie in GNS3 aufbauen (Projekt und Projektordner heissen wie die Topologie). Fehlende Router-Images
-      werden vom PC in die GNS3 VM hochgeladen.
     survey:
-      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
-      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: *h2_topologien, pflicht: true}
       - name: gns3topo_if_exists
         titel: Projekt existiert schon
         typ: enum
-        werte: [{name: "Abbrechen (zuerst H2_Delete_Topologie, vorher bei Bedarf Backup)", value: fail},
-                {name: "Neue Version anlegen (Name_2.0, _3.0 ...)", value: version},
+        werte: [{name: "Abbrechen (zuerst H2_Delete)", value: fail},
+                {name: "Version (_2.0, _3.0 …)", value: version},
                 {name: "unverändert lassen", value: skip}]
         standard: fail
-      - name: gns3topo_images
-        titel: Images
-        typ: enum
-        werte: [{name: "UCS (Windows-VM, GNS3 VM am Blade)", value: ucs},
-                {name: "Labor (Lab-PCs, Echtgeräte)", value: labor}]
-        standard: ucs
+      - *h2_images
 
   - name: H2_Delete_Topologie
-    ansicht: H2
+    ansicht: H2_Topologie
     playbook: playbooks/h2_remove_topology.yml
-    beschreibung: >-
-      GNS3-Projekt der Lerntopologie am PC loeschen (Schuelerarbeit vorher mit Backup sichern!).
     survey:
-      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
-      - {name: gns3topo_project_name, titel: "Projektname (leer = Name der Topologie)", beschreibung: "nur für eine Version, z. B. PLF_Vorbereitung_NovaTech_2.0"}
-      - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: *h2_topologien, pflicht: true}
+      - {name: gns3topo_project_name, titel: "Projektname (leer = Original)"}
+
+  - name: H2 Check Novatec
+    playbook: playbooks/h2_check_topology.yml
+    environment: [windows, ENAF Secrets]
+    argumente: ["--extra-vars=topologie=klasse1/plf_vorbereitung_novatech"]
+
+  - name: H2 NovaTech aufbauen
+    playbook: playbooks/h2_deploy_topology.yml
+    environment: [windows, ENAF Secrets]
+    argumente: ["--extra-vars=topologie=klasse1/plf_vorbereitung_novatech"]
+
+  # ------------------------------------------------------------------ H3/H4: Konfigurationen (Mattias)
+  - name: Backup
+    playbook: playbooks/gns3_config_backup.yml
+    survey:
+      - {name: gns3_project_name, titel: GNS3-Projekt, beschreibung: "Name des geöffneten GNS3-Projekts (leer = alle offenen Projekte)"}
+      - name: enaf_save_on_client
+        titel: Kopie am PC speichern?
+        beschreibung: 'Ja = Configs zusätzlich unter C:\ENAF\Backups ablegen, Nein= nur am Server'
+        typ: enum
+        werte: [{name: Ja, value: "true"}, {name: Nein, value: "false"}]
+        standard: "true"
+
+  - name: Config-Recovery
+    playbook: playbooks/gns3_config_restore.yml
+    survey:
+      - {name: gns3_project_name, titel: GNS3-Projekt}
+      - {name: enaf_restore_version, titel: "Version (latest oder Zeitstempel)", standard: latest}
+      - {name: enaf_restore_nodes, titel: Ausgewählte Router recovern, beschreibung: "leer = alle laufenden Router mit Sicherung"}
+      - name: enaf_write_memory
+        titel: Am Router speichern (write memory)?
+        typ: enum
+        werte: [{name: Ja, value: "true"}, {name: Nein, value: "false"}]
+        standard: "true"
+
+  - name: GNS3 Discover
+    playbook: playbooks/gns3_discover.yml
 
   # ------------------------------------------------------------------ Auswertung (H6/O4)
   - name: H6 Auswertung
@@ -137,8 +197,9 @@ templates:
     ansicht: Aufgaben
     playbook: playbooks/enaf_aufgabe_erfassen.yml
     beschreibung: >-
-      Topologie in GNS3 bauen und einmal loesen, dann hier starten: erzeugt Topologie-Datei und Bewertungsschema
-      (Selbsttest: Musterloesung = 100 %). Ablage am PC unter C:\ENAF\Aufgaben, Anleitung in LIESMICH.txt.
+      Topologie in GNS3 bauen und einmal loesen, dann hier starten: erzeugt Topologie und Bewertungsschema
+      (Selbsttest: Musterloesung = 100 %) und legt sie am Semaphore-Server ab - ohne GitHub. Die Musterloesung
+      steht danach in Config-Recovery als Version "musterloesung" bereit. Danach "Auswahllisten aktualisieren".
     survey:
       - {name: enaf_pcs, titel: PC mit der gelösten Topologie, pflicht: true, beschreibung: "Inventory-Name, z. B. win-client"}
       - {name: aufgabe_projekt, titel: "GNS3-Projekt (geöffnet, Geräte gestartet)", pflicht: true}
@@ -161,6 +222,16 @@ templates:
     beschreibung: >-
       Prueft alle Bewertungsschemata im Repository (Format, Regex, Geraetenamen, Musterloesung = 100 %). Aendert nichts.
 
+  - name: Auswahllisten aktualisieren
+    ansicht: Aufgaben
+    playbook: playbooks/enaf_semaphore_setup.yml
+    inventory: server
+    environment: ENAF Semaphore API
+    argumente: ["--extra-vars", "enaf_semaphore_apply=true enaf_semaphore_nur_auswahllisten=true"]
+    beschreibung: >-
+      Nach "Neue Aufgabe aus Musterloesung": nimmt neue Aufgaben (Repository und Server) in die Auswahllisten von
+      Unterricht starten, Abgabe & Auswertung und H6 auf. Aendert sonst nichts an den Templates.
+
   # ------------------------------------------------------------------ Server
   - name: ENAF Semaphore einrichten
     ansicht: Server
@@ -176,14 +247,7 @@ templates:
         werte: [{name: "Nur Vorschau (ändert nichts)", value: "false"}, {name: Anwenden, value: "true"}]
         standard: "false"
 
-# Bestehende Templates der Teammitglieder: nur dem Reiter zuordnen (alle anderen Felder bleiben unveraendert).
-# Wird nur mit enaf_semaphore_assign_existing=true angewendet (Absprache im Team).
-bestehende_templates:
-  Backup: Konfigurationen
-  Config-Recovery: Konfigurationen
-  GNS3 Discover: Konfigurationen
-  H1 Check: H1
-  H1 v4: H1
-  H1 v6: H1
-  Windows Test: H1
-  Update: Server
+  - name: Update
+    playbook: playbooks/update.yml
+    inventory: server
+    environment: standard

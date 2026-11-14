@@ -6,6 +6,23 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Neu (Variable Groups als Code)
+- `semaphore/enaf_projekt.yml` → `variablen_gruppen`: `windows`, `ENAF Secrets`, `standard`. „ENAF Semaphore
+  einrichten“ legt fehlende an; bestehende (mit Secrets) werden nie verändert, ins Repository kommen keine Secrets.
+
+### Neu (alle Templates als Code)
+- `semaphore/enaf_projekt.yml` enthält alle 21 Templates des Projekts (Henry H1/H2, Mattias H3/H4, Laurin H5–H7)
+  wie im Schul-Semaphore; Reiter wie live (`H1_GNS3VM`, `H2_Topologie`). Templates können mehrere Variable Groups
+  haben (`environment: [windows, ENAF Secrets]`). Installer legt zusätzlich die Variable Group `standard` an.
+  Entfällt: `bestehende_templates` und die nie angelegten Reiter Konfigurationen/Einrichtung.
+
+### Neu (Aufgaben ohne GitHub)
+- „Neue Aufgabe aus Musterlösung“ legt Bewertungsschema und Topologie am Semaphore-Server ab
+  (`/tmp/semaphore/enaf_aufgaben`) und die Musterlösung der Router/Switches als H3-Sicherung (Version
+  `musterloesung`), sodass Mattias' Config-Recovery sie einspielen kann. Auswertung und „Unterricht starten“
+  finden Aufgaben am Server (Vorrang vor dem Repository). Template „Auswahllisten aktualisieren“ frischt nur die
+  Auswahllisten auf. Henrys H2- und Mattias' H3/H4-Dateien bleiben unverändert.
+
 ### Entfernt
 - Eigene Test-Playbooks und -Dateien (`tests/e2e/`, `tests/durchlauf/`) sowie die TEST-Templates in Semaphore:
   Tests am Client laufen nur noch über die Team-Templates (H2, H3 „Backup“, H4 „Config-Recovery“, H6).

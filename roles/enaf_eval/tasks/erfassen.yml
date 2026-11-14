@@ -129,13 +129,18 @@
       LIESMICH.txt: |
         ENAF - neue Aufgabe {{ enaf_auf_ziel }} (erzeugt {{ now(fmt='%Y-%m-%d %H:%M') }})
 
-        1. bewertung.yml pruefen: Punkte, Titel und "warum"-Texte anpassen, unwichtige Checks loeschen.
-        2. Im GitHub-Repository hochladen (Add file > Upload files):
+        Die Aufgabe liegt bereits am Semaphore-Server - GitHub ist NICHT noetig:
+          Bewertungsschema  {{ enaf_aufgaben_dir }}/evaluation/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
+          Topologie         {{ enaf_aufgaben_dir }}/topologies/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
+          Musterloesung     Config-Recovery mit Version "{{ enaf_musterloesung_version }}" (Router/Switches)
+        1. Semaphore: Template "Auswahllisten aktualisieren" starten. Die Aufgabe steht dann in den Auswahllisten
+           von "Unterricht starten" und "Abgabe & Auswertung".
+        2. Musterloesung auf einen PC einspielen: Topologie aufbauen (H2/Unterricht starten), dann "Config-Recovery"
+           mit Version "{{ enaf_musterloesung_version }}".
+        3. Optional dauerhaft im Repository sichern (ueberlebt einen Server-Neuaufbau):
              topologie.yml -> topologies/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
              bewertung.yml -> evaluation/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml
-             loesung.json  -> evaluation/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.loesung.json   (empfohlen)
-        3. Semaphore: Template "ENAF Semaphore einrichten" -> Anwenden. Die Aufgabe steht dann in den
-           Auswahllisten von "Unterricht starten" und "Abgabe & Auswertung".
+        Neu erfassen (gleicher Name) ersetzt Schema, Topologie und Musterloesung am Server.
         Selbsttest: {{ enaf_auf_test.punkte }}/{{ enaf_auf_test.max }} Punkte {{ '(100 %)' if enaf_auf_test.ok else '- PRUEFEN!' }}
   no_log: true
 
@@ -185,6 +190,66 @@
   ansible.builtin.debug:
     msg: '{{ inventory_hostname }}: {{ enaf_aufgabe_ablage }}\{{ aufgabe_klasse }}_{{ enaf_auf_name }}\ (LIESMICH.txt beschreibt die naechsten Schritte)'
   when: enaf_eval_test_state | length == 0
+
+# ---------------------------------------------------------------------------------------------------------
+# Ablage am Semaphore-Server (ohne GitHub): Schema + Topologie fuer Auswertung/Unterricht, Musterloesung als
+# H3-Sicherung fuer Mattias' Config-Recovery (Version "musterloesung"). Nur wenn der Selbsttest 100 % ergibt.
+# ---------------------------------------------------------------------------------------------------------
+- name: Aufgabe am Server ablegen
+  when: enaf_auf_test.ok
+  delegate_to: localhost
+  block:
+    - name: Ordner fuer die Aufgabe am Server
+      ansible.builtin.file:
+        path: "{{ enaf_aufgaben_dir }}/{{ item }}/{{ aufgabe_klasse }}"
+        state: directory
+        mode: "0755"
+      loop: [evaluation, topologies]
+
+    - name: Bewertungsschema und Topologie am Server speichern (ersetzt eine fruehere Erfassung)
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "{{ enaf_aufgaben_dir }}/{{ item.key }}/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml"
+        mode: "0644"
+      loop: "{{ {'evaluation': enaf_auf_files['bewertung.yml'], 'topologies': enaf_auf_files['topologie.yml']} | dict2items }}"
+      loop_control: {label: "{{ item.key }}/{{ aufgabe_klasse }}/{{ enaf_auf_name }}.yml"}
+
+    - name: Musterloesung als H3-Sicherung vorbereiten (Router/Switches, show running-config)
+      ansible.builtin.set_fact:
+        enaf_auf_cfgs: >-
+          {{ enaf_auf_state.devices | dict2items | selectattr('value.ok') | selectattr('value.kind', 'equalto', 'ios')
+             | selectattr('value.config', 'defined') | selectattr('value.config') | list }}
+        enaf_auf_backup_pcs: >-
+          {{ ((groups['gns3_hosts'] | default([])) + (groups['windows'] | default([])) + [inventory_hostname]) | unique | sort }}
+        enaf_auf_backup_dir: "{{ aufgabe_projekt | regex_replace('[^A-Za-z0-9._-]', '_') }}/{{ enaf_musterloesung_version }}"
+      no_log: true
+
+    - name: Ordner fuer die Musterloesung (je PC, wie gns3_config_backup.yml)
+      ansible.builtin.file:
+        path: "{{ enaf_backup_root }}/{{ item }}/{{ enaf_auf_backup_dir }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ enaf_auf_backup_pcs }}"
+
+    - name: Musterloesung je Geraet speichern
+      ansible.builtin.copy:
+        content: "{{ item.1.value.config }}\n"
+        dest: "{{ enaf_backup_root }}/{{ item.0 }}/{{ enaf_auf_backup_dir }}/{{ item.1.key | regex_replace('[^A-Za-z0-9._-]', '_') }}.cfg"
+        mode: "0644"
+      loop: "{{ enaf_auf_backup_pcs | product(enaf_auf_cfgs) | list }}"
+      loop_control: {label: "{{ item.0 }} / {{ item.1.key }}"}
+      no_log: true
+
+    - name: Am Server abgelegt
+      ansible.builtin.debug:
+        msg:
+          - "Bewertungsschema: {{ enaf_aufgaben_dir }}/evaluation/{{ enaf_auf_ziel }}.yml"
+          - "Topologie:        {{ enaf_aufgaben_dir }}/topologies/{{ enaf_auf_ziel }}.yml"
+          - "Musterloesung fuer Config-Recovery: Version '{{ enaf_musterloesung_version }}', Projekt '{{ aufgabe_projekt }}',
+             {{ enaf_auf_cfgs | length }} Router/Switches, fuer {{ enaf_auf_backup_pcs | join(', ') }}"
+          - "Endgeraete (VPCS) spielt Config-Recovery nicht ein - deren Werte stehen im Bewertungsschema."
+          - "Naechster Schritt: Template 'Auswahllisten aktualisieren' starten, dann steht '{{ enaf_auf_ziel }}' in den
+             Auswahllisten von 'Unterricht starten' und 'Abgabe & Auswertung'. GitHub ist nicht noetig."
 
 - name: Selbsttest muss 100 % ergeben
   ansible.builtin.assert:

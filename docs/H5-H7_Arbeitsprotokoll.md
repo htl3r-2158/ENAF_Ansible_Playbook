@@ -367,3 +367,48 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
 - **Nebenbefund:** Erfassung #106 (13.11.) stammt aus einem Teilstand (keine PCs, Pings, Banner; 52 statt 95 Punkte)
   und ersetzt das Repo-Schema deshalb nicht. Eine neue Erfassung braucht eine vollständige Musterlösung am Gerät,
   eingespielt über „Config-Recovery“ aus einer „Backup“-Sicherung.
+
+## 13. Aufgaben ohne GitHub, Musterlösung über Config-Recovery (14.11.2026)
+
+- **Auftrag:** Musterlösung soll mit den Team-Playbooks eingespielt werden (H2 baut auf, H4 spielt ein) und
+  nicht über GitHub hochgeladen werden müssen; Ablage am Server. Nur eigene Dateien (H5–H7) ändern.
+- **Erfassen (H7):** nach Selbsttest 100 % am Controller ablegen: `enaf_aufgaben_dir/evaluation|topologies/
+  <klasse>/<name>.yml` und je Router/Switch `enaf_backup_root/<pc>/<Projekt>/musterloesung/<Gerät>.cfg` für alle
+  PCs im Inventory – genau das Layout von `gns3_config_backup.yml`, darum spielt `Config-Recovery` mit Version
+  `musterloesung` die Lösung ein, ohne dass Mattias' Playbook geändert wird. VPCS deckt H4 nicht ab.
+- **Auswertung (H6):** sucht Schemata im Repository und am Server; der Server hat Vorrang, das Log nennt die Herkunft.
+- **Unterricht starten (H5):** gibt Henrys Rolle nur `gns3topo_dir` (Server-Ordner, wenn die Topologie dort liegt).
+  Henrys eigene H2-Templates bleiben bei `@topologien` (nur Repository), weil seine Playbooks nur dort lesen.
+- **Auswahllisten (H5):** neue Listen `@lerntopologien` / `@auswertungen` mit Server-Aufgaben („(Server)“);
+  Modus `enaf_semaphore_nur_auswahllisten` ändert nur die Werte bestehender Auswahlfelder (Template „Auswahllisten
+  aktualisieren“), legt nichts an und lässt manuelle Änderungen an Templates stehen.
+- **Tests:** Unit-Tests 48/48; CI erfasst im Simulator, prüft Ablage + Sicherungsformat und wertet mit dem Schema
+  vom Server aus.
+
+## 14. Alle Templates des Schul-Semaphore in `enaf_projekt.yml` (14.11.2026)
+**Auftrag:** alle fehlenden Templates aus dem UCS-Semaphore (Henry, Mattias, Laurin) in die Datei eintragen.
+
+**Vorgehen:**
+1. Live-Stand über die API gelesen (nur lesend): 19 Templates, Reiter Unterricht/Auswertung/Aufgaben/H1_GNS3VM/H2_Topologie.
+2. Vergleich: 10 Templates fehlten (H1 Check, H1 v4, H1 v6, Windows Test, H2 Check Novatec, H2 NovaTech aufbauen,
+   Backup, Config-Recovery, GNS3 Discover, Update). Henrys H2-Einträge hießen anders als live
+   (`H2_Check_Topologie`/`H2_Build_Topologie`, Reiter `H2`) – ein „Anwenden“ hätte Duplikate angelegt.
+3. Einträge 1:1 wie live übernommen (Name, Playbook, Inventory, Variable Groups, Argumente, Survey inkl. Texte).
+   Henrys H2-Einträge auf die Live-Namen/-Felder gebracht (kleine Anpassung, an Henry gemeldet).
+4. Planer erweitert: `environment` darf eine Liste sein (H1-Templates nutzen windows + ENAF Secrets).
+5. Reiter-Reihenfolge so gewählt, dass die Positionen live passen (nur „Server“ ist neu).
+6. Prüfung offline gegen eine Kopie des Live-Stands: alle 13 Team-Templates „OK“ (keine Änderung), neu nur
+   „ENAF Semaphore einrichten“ und „Auswahllisten aktualisieren“, geändert nur eigene Auswahllisten/Texte.
+7. Installer: Variable Group `standard` (Template „Update“). CI prüft die neuen Reiter und Team-Templates.
+
+**Nicht gemacht:** in Semaphore selbst nichts geändert; Henrys/Mattias' Playbooks unverändert.
+
+## 15. Variable Groups in `enaf_projekt.yml` (14.11.2026)
+**Auftrag:** Variable Group `standard` auch in der Projektdatei anlegen, damit alles gleich funktioniert.
+
+- Neuer Abschnitt `variablen_gruppen` (windows, ENAF Secrets, standard) mit Variablen/Umgebung ohne Secrets.
+- Planer `enaf_sem_env_actions`: legt nur **fehlende** Gruppen an; bestehende werden nie geändert, weil dort
+  Passwörter/Secrets stehen, die nur in der Oberfläche gepflegt werden (Datenschutz/Sicherheit).
+- Vorschau meldet keinen Fehler, wenn eine Gruppe erst beim Anwenden entsteht; Anwenden legt sie vor den Templates an.
+- „ENAF Semaphore API“ bleibt beim Installer (braucht ein API-Token, das ich nicht erzeuge).
+- Prüfung gegen den Live-Stand: alle drei Gruppen existieren → keine Aktion. Unit-Tests 56/56.

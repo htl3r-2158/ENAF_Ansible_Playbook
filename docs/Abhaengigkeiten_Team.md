@@ -81,7 +81,11 @@ geändert; alle meine Änderungen sind neue Dateien auf dem Branch `feature/h6-a
    Integrationstests). Ein Syntaxfehler in irgendeinem Playbook macht die CI rot – das ist gewollt.
 5. **Zeilenenden**: Vorschlag `.gitattributes` mit `* text=auto eol=lf` (Semaphore läuft unter Linux; unter
    Windows mit `autocrlf=true` entstehen sonst CRLF-Dateien). Betrifft alle → nur nach Absprache.
-6. **Semaphore-Reiter**: Mit dem Setup werden Reiter angelegt. Eure bestehenden Templates landen nur dann in
-   einem Reiter, wenn ihr zustimmt (`enaf_semaphore_assign_existing=true`, Zuordnung in `semaphore/enaf_projekt.yml`).
+6. **Alle Templates in `semaphore/enaf_projekt.yml`** (14.11.2026): Eure Templates sind dort genau wie im
+   Schul-Semaphore eingetragen (Vorschau: alle „OK“, nichts wird geändert). Bitte Änderungen an euren Templates
+   künftig auch dort eintragen, sonst setzt „Anwenden“ sie zurück. Henry: die Einträge `H2_Check_Topologie` /
+   `H2_Build_Topologie` heißen jetzt wie live `H2_Check_Topology` / `H2_Build_Topology`, Reiter `H2_Topologie`;
+   die Topologie-Liste ist fest eingetragen (Klasse 3 Übungsblatt 01 fehlt live noch) – mit `werte: "@topologien"`
+   käme jede neue Topologie automatisch dazu.
 7. **API-Token**: Für das Template „ENAF Semaphore einrichten“ muss ein Admin einmalig ein API-Token erzeugen und
    als Secret `semaphore_api_token` in eine Variable Group „ENAF Semaphore API“ legen (ich lege keine Tokens an).

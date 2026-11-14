@@ -79,10 +79,11 @@ Nach der Anmeldung im Projekt **ENAF** gibt es diese Reiter:
 |---|---|---|
 | **Unterricht** | Unterricht starten · Abgabe & Auswertung | der normale Stundenablauf |
 | **Auswertung** | H6 Auswertung · H6 Selbstkontrolle (ohne Punkte) | Auswertung einzeln starten |
-| **Aufgaben** | Neue Aufgabe aus Musterlösung · Aufgaben prüfen | eigene Aufgaben erstellen |
-| **Konfigurationen** | Backup · Config-Recovery · GNS3 Discover | Konfigurationen sichern/einspielen (H3/H4) |
-| **Einrichtung** | H1/H2-Templates · Windows Test | PCs vorbereiten |
-| **Server** | ENAF Semaphore einrichten · Update | Verwaltung |
+| **Aufgaben** | Neue Aufgabe aus Musterlösung · Aufgaben prüfen · Auswahllisten aktualisieren | eigene Aufgaben erstellen |
+| **Server** | ENAF Semaphore einrichten | Verwaltung |
+| **H1_GNS3VM** | – (H1-Templates stehen unter *All*) | PCs / GNS3 VM vorbereiten (Henry) |
+| **H2_Topologie** | H2_Check_Topology · H2_Build_Topology · H2_Delete_Topologie | Lerntopologien (Henry) |
+| *All* | zusätzlich: H1 Check · H1 v4 · H1 v6 · Windows Test · H2 Check Novatec · H2 NovaTech aufbauen · Backup · Config-Recovery · GNS3 Discover · Update | Templates ohne eigenen Reiter |
 
 Ein Template startet man mit ▶ (*Run*). Es erscheint ein Formular mit Auswahllisten (z. B. „Lerntopologie“).
 Der Verlauf jedes Laufs (Log) bleibt unter *History* abrufbar.
@@ -127,12 +128,16 @@ nächsten Klasse löschen.
      `172.31.x.,10.11.x.` – ENAF ersetzt die Nummer im Schema durch `{{ x }}` und erkennt sie später bei jedem
      Schüler automatisch.
    - Konsole in der Lösung mit Passwort geschützt? → „Übungspasswörter“ angeben.
-3. Ergebnis am PC unter `C:\ENAF\Aufgaben\<klasse>_<name>\`: `topologie.yml`, `bewertung.yml`, `loesung.json`,
-   `LIESMICH.txt`. Der Lauf hat bereits geprüft: **Das Schema bewertet deine Lösung mit 100 %.**
-4. `bewertung.yml` kurz durchsehen (Punkte, Texte), dann im GitHub-Repository hochladen
-   (*Add file → Upload files*, Ordner laut `LIESMICH.txt`).
-5. **Aufgaben prüfen** (findet Tippfehler) → **ENAF Semaphore einrichten** → *Anwenden*.
-   Die Aufgabe steht jetzt in allen Auswahllisten.
+3. Der Lauf prüft: **Das Schema bewertet deine Lösung mit 100 %.** Nur dann legt er am **Semaphore-Server** ab
+   (kein GitHub nötig, ersetzt eine frühere Erfassung mit gleichem Namen):
+   - Bewertungsschema und Topologie unter `/tmp/semaphore/enaf_aufgaben/` (dauerhaftes Volume),
+   - die Musterlösung der Router/Switches als **H3-Sicherung, Version `musterloesung`**, für jeden PC.
+   Eine Kopie liegt zusätzlich am PC unter `C:\ENAF\Aufgaben\<klasse>_<name>\` (mit `LIESMICH.txt`).
+4. **Auswahllisten aktualisieren** starten → die Aufgabe steht in „Unterricht starten“, „Abgabe & Auswertung“
+   und „H6 Auswertung“ (Kennzeichen „(Server)“).
+5. Musterlösung auf einem PC einspielen: Topologie aufbauen (Unterricht starten / H2), dann Mattias'
+   **Config-Recovery** mit Version `musterloesung`. Endgeräte (VPCS) spielt Config-Recovery nicht ein.
+6. Optional dauerhaft ins Repository (überlebt einen Server-Neuaufbau): Dateien laut `LIESMICH.txt` hochladen.
 
 Was automatisch geprüft wird: Grundkonfiguration, alle Interface-Adressen (auch Subinterfaces und SVIs),
 Switchport-/Trunk-/ACL-/Helper-Einstellungen je Interface, statische Routen, Default-Gateway, Routing-Protokolle,
@@ -218,8 +223,11 @@ Kabel an den richtigen Ports stecken („falscher Port“, „Kabel fehlt“).
 
 ### 6.3 Semaphore als Code
 `semaphore/enaf_projekt.yml` beschreibt Reiter, Templates und Formularfelder. Template **ENAF Semaphore einrichten**:
-erst *Nur Vorschau* (zeigt NEU / GEÄNDERT / OK), dann *Anwenden*. Bestehende Templates des Teams werden nur mit
-`enaf_semaphore_assign_existing=true` einem Reiter zugeordnet. Auf einer bestehenden Installation braucht das
+erst *Nur Vorschau* (zeigt NEU / GEÄNDERT / OK), dann *Anwenden*. Die Datei enthält **alle** Templates des Teams
+(Henry H1/H2, Mattias H3/H4, Laurin H5–H7) genau so wie im Schul-Semaphore – eine Neuinstallation hat damit dasselbe
+Projekt. Auch die Variable Groups (`windows`, `ENAF Secrets`, `standard`) stehen dort: fehlende werden angelegt,
+bestehende nie verändert (Secrets/Passwörter nur in der Oberfläche eintragen). Wer ein Template in der Oberfläche ändert, trägt die Änderung auch dort ein, sonst setzt *Anwenden* sie
+zurück (die Vorschau zeigt das als GEÄNDERT). Auf einer bestehenden Installation braucht das
 Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü → API Tokens).
 
 ### 6.4 Updates, Sicherung

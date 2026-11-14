@@ -10,9 +10,10 @@ Für Lehrende und das Projektteam. Technischer Hintergrund und Entscheidungen: `
 | | Abgabe & Auswertung | (optional Configs sichern, H3) und alles bewerten (H6) |
 | **Auswertung** | H6 Auswertung | Punkte, Note und Feedback je Fehler im Log, Klassenübersicht am Ende |
 | | H6 Selbstkontrolle (ohne Punkte) | Für Übungsstunden: nur „erfüllt / nicht erfüllt“, Feedback-Seite am Schüler-PC |
-| **Konfigurationen** | Backup, Config-Recovery, GNS3 Discover | H3/H4 (Mattias) |
-| **Einrichtung** | H1/H2-Templates, Windows Test | Henry |
+| **Aufgaben** | Neue Aufgabe aus Musterlösung, Aufgaben prüfen, Auswahllisten aktualisieren | eigene Aufgaben |
 | **Server** | ENAF Semaphore einrichten | Reiter/Templates/Auswahllisten aus dem Repo erzeugen |
+| **H2_Topologie** | H2_Check_Topology, H2_Build_Topology, H2_Delete_Topologie | Henry |
+| *All* | H1-Templates, Windows Test, Backup, Config-Recovery, GNS3 Discover, Update | Henry, Mattias |
 
 Alle Felder beim Start sind Auswahllisten oder optional – Kommandozeile ist nicht nötig.
 
@@ -65,8 +66,8 @@ Semaphore: Parameter erkennen → Schema füllen → Checks → Punkte/Note → 
 
 ## 4. Semaphore als Code (H5/H7)
 `semaphore/enaf_projekt.yml` beschreibt Reiter, Templates und Felder. Template **ENAF Semaphore einrichten**:
-erst „Nur Vorschau“ (zeigt NEU/GEÄNDERT/OK), dann „Anwenden“. Bestehende Templates anderer Teammitglieder
-werden nur mit `enaf_semaphore_assign_existing=true` einem Reiter zugeordnet (sonst unverändert).
+erst „Nur Vorschau“ (zeigt NEU/GEÄNDERT/OK), dann „Anwenden“. Die Datei enthält alle Templates des Teams so wie im
+Schul-Semaphore (Vorschau dort: alle Team-Templates „OK“). Änderungen an Team-Templates bitte auch dort eintragen.
 
 Einmalig nötig (Admin, in der Oberfläche): Benutzer-Menü → *API Tokens* → Token erzeugen → Variable Group
 **ENAF Semaphore API** mit Secret `semaphore_api_token`. Beim ENAF-Server-Installer passiert das automatisch.

@@ -98,7 +98,15 @@ templates:
           {name: "Klasse 1 – NovaTech", value: klasse1/plf_vorbereitung_novatech},
           {name: "Klasse 1 – Statisches/Default Routing Berlin/Paris", value: klasse1/statisches_default_routing_berlin_paris},
           {name: "Klasse 3 – Föderationsnetz Star Trek", value: klasse3/foederationsnetz_startrek},
-          {name: "Klasse 3 – Wiederholung Linz/Graz/Salzburg", value: klasse3/wiederholung_linz_graz_salzburg}], pflicht: true}
+          {name: "Klasse 3 – Wiederholung Linz/Graz/Salzburg", value: klasse3/wiederholung_linz_graz_salzburg},
+          {name: "Klasse 3 – Übungsblatt 01 VLAN/RoaS/EtherChannel", value: klasse3/uebungsblatt_01_vlan_roas_etherchannel}], pflicht: true}
+      - &h2_images
+        name: gns3topo_images
+        titel: Images
+        typ: enum
+        werte: [{name: "UCS (Windows-VM, GNS3 VM am Blade)", value: ucs},
+                {name: "Labor (Lab-PCs, Echtgeräte)", value: labor}]
+        standard: ucs
 
   - name: H2_Build_Topology
     ansicht: H2_Topologie
@@ -112,6 +120,7 @@ templates:
                 {name: "Version (_2.0, _3.0 …)", value: version},
                 {name: "unverändert lassen", value: skip}]
         standard: fail
+      - *h2_images
 
   - name: H2_Delete_Topologie
     ansicht: H2_Topologie

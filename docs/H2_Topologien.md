@@ -42,8 +42,8 @@ Voraussetzung: H1 lief auf dem Client, GNS3 ist offen und beide Punkte sind grü
 
 | Template | Playbook | Auswahl beim Start |
 |---|---|---|
-| `H2_Check_Topologie` | `playbooks/h2_check_topology.yml` | Lerntopologie (Liste aller Dateien unter `topologies/`), optional PCs |
-| `H2_Build_Topologie` | `playbooks/h2_deploy_topology.yml` | Lerntopologie, optional PCs, „Projekt existiert schon“: Abbrechen (Standard) / Neue Version `_2.0` / unverändert |
+| `H2_Check_Topologie` | `playbooks/h2_check_topology.yml` | Lerntopologie (Liste aller Dateien unter `topologies/`), optional PCs, Images (UCS/Labor) |
+| `H2_Build_Topologie` | `playbooks/h2_deploy_topology.yml` | Lerntopologie, optional PCs, Images (UCS/Labor), „Projekt existiert schon“: Abbrechen (Standard) / Neue Version `_2.0` / unverändert |
 | `H2_Delete_Topologie` | `playbooks/h2_remove_topology.yml` | Lerntopologie, optional Projektname (für eine Version, z. B. `…_2.0`), optional PCs |
 
 Eine neue Topologie-Datei committen und **ENAF Semaphore einrichten** (Anwenden) laufen lassen – dann steht sie in der Auswahlliste.
@@ -55,6 +55,7 @@ Optionale Extra Variables (im Template oder beim Start):
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `gns3topo_if_exists` | `skip` (Template H2_Build_Topologie: `fail`) | Projekt gibt es schon: `skip` nichts tun, `replace` löschen und neu bauen, `fail` Abbruch mit Hinweis „zuerst löschen“, `version` neues Projekt `<Name>_2.0`, `_3.0` … |
+| `gns3topo_images` | leer (Survey: `ucs`) | Image-Satz aus `gns3topo_template_sets` in `inventory/group_vars/gns3_hosts/gns3topo.yml`: `ucs` = IOSv 15.9(3)M4 / IOSvL2 15.2(6.0.81)E (Windows-VM im UCS), `labor` = IOSv 15.9(3)M6 / IOSvL2 15.2(20170321:233949) (Lab-PCs). Leer = `gns3topo_templates` |
 | `gns3topo_design` | `true` | `false` = nur Geräte und Verbindungen |
 | `gns3topo_start_nodes` | `false` | `true` = alle Geräte nach dem Aufbau starten |
 | `gns3topo_project_name` | Name aus der Datei | anderer Projektname in GNS3 |

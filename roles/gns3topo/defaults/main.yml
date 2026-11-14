@@ -38,3 +38,6 @@ gns3topo_templates:
   ethernet_hub: "Ethernet hub"
   cloud: "Cloud"
   nat: "NAT"
+# Image-Satz: gns3topo_images = Schluessel in gns3topo_template_sets (z.B. ucs, labor), leer = gns3topo_templates
+gns3topo_images: ""
+gns3topo_template_sets: {}

@@ -6,6 +6,10 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Neu (Variable Groups als Code)
+- `semaphore/enaf_projekt.yml` → `variablen_gruppen`: `windows`, `ENAF Secrets`, `standard`. „ENAF Semaphore
+  einrichten“ legt fehlende an; bestehende (mit Secrets) werden nie verändert, ins Repository kommen keine Secrets.
+
 ### Neu (alle Templates als Code)
 - `semaphore/enaf_projekt.yml` enthält alle 21 Templates des Projekts (Henry H1/H2, Mattias H3/H4, Laurin H5–H7)
   wie im Schul-Semaphore; Reiter wie live (`H1_GNS3VM`, `H2_Topologie`). Templates können mehrere Variable Groups

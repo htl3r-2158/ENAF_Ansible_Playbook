@@ -23,6 +23,16 @@ ansichten:
   - H1_GNS3VM
   - H2_Topologie
 
+# Variable Groups: fehlende werden angelegt, bestehende NIE veraendert (Werte/Secrets pflegt der Admin in der
+# Oberflaeche). Keine Passwoerter hier eintragen! "ENAF Semaphore API" legt der Installer an (braucht ein Token).
+variablen_gruppen:
+  - name: windows
+    variablen: {windows_user: ansible}
+    umgebung: {ANSIBLE_CALLBACK_RESULT_FORMAT: yaml}
+  - name: ENAF Secrets              # H1: Secrets (z. B. Passwoerter) danach in der Oberflaeche eintragen
+    umgebung: {ANSIBLE_CALLBACK_RESULT_FORMAT: yaml}
+  - name: standard                  # Template "Update" (Server)
+
 # Gilt fuer alle Templates unten, sofern dort nicht anders angegeben (Namen wie in Semaphore)
 standard:
   repository: ENAF Ansible Playbook

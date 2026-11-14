@@ -89,17 +89,32 @@
   loop_control: {label: "{{ item.text }}"}
   when: enaf_semaphore_apply | bool and not (enaf_semaphore_nur_auswahllisten | bool)
 
-- name: Reiter neu lesen
+- name: Fehlende Variable Groups anlegen (bestehende bleiben unveraendert, keine Secrets)
   ansible.builtin.uri:
-    url: "{{ enaf_semaphore_url }}/api/project/{{ enaf_sem_pid }}/views"
+    url: "{{ enaf_semaphore_url }}/api{{ item.path }}"
+    method: "{{ item.method }}"
+    headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
+    body_format: json
+    body: "{{ item.body }}"
+    status_code: "{{ item.status }}"
+    validate_certs: "{{ enaf_semaphore_validate_certs }}"
+  loop: "{{ enaf_sem_cfg | enaf_sem_env_actions(enaf_sem_current, enaf_sem_options) }}"
+  loop_control: {label: "{{ item.text }}"}
+  when: enaf_semaphore_apply | bool and not (enaf_semaphore_nur_auswahllisten | bool)
+
+- name: Reiter und Variable Groups neu lesen
+  ansible.builtin.uri:
+    url: "{{ enaf_semaphore_url }}/api/project/{{ enaf_sem_pid }}/{{ item }}"
     headers: {Authorization: "Bearer {{ enaf_semaphore_token }}"}
     validate_certs: "{{ enaf_semaphore_validate_certs }}"
-  register: enaf_sem_views2
+  loop: [views, environment]
+  register: enaf_sem_cur2
 
 - name: Plan erstellen
   ansible.builtin.set_fact:
     enaf_sem_plan_result: >-
-      {{ enaf_sem_cfg | enaf_sem_plan(enaf_sem_current | combine({'views': enaf_sem_views2.json}), enaf_sem_enums,
+      {{ enaf_sem_cfg | enaf_sem_plan(enaf_sem_current | combine({'views': enaf_sem_cur2.results[0].json,
+                                                                  'environments': enaf_sem_cur2.results[1].json}), enaf_sem_enums,
            enaf_sem_options | combine({'views_pending': not (enaf_semaphore_apply | bool)})) }}
 
 - name: Plan
@@ -107,6 +122,7 @@
     msg: >-
       {{ ['Modus: ' ~ ('ANWENDEN' if enaf_semaphore_apply | bool else 'VORSCHAU (nichts wird geaendert)')]
          + (enaf_sem_cfg | enaf_sem_view_actions(enaf_sem_current, enaf_sem_options) | map(attribute='text') | list)
+         + (enaf_sem_cfg | enaf_sem_env_actions(enaf_sem_current, enaf_sem_options) | map(attribute='text') | list)
          + enaf_sem_plan_result.summary
          + (enaf_sem_plan_result.errors | map('regex_replace', '^', 'FEHLER: ') | list) }}
 

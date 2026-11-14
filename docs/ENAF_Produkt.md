@@ -2,7 +2,7 @@
 
 Der ENAF-Server ist die **ENAF-Edition von Semaphore UI**: das unveränderte Semaphore (Version gepinnt) plus
 automatische Einrichtung des Projekts „ENAF“ aus dem Git-Repository. Nach der Installation stehen die Reiter
-**Unterricht, Auswertung, Konfigurationen, Einrichtung, Server** mit allen Templates und Auswahllisten bereit –
+**Unterricht, Auswertung, Aufgaben, Server, H1_GNS3VM, H2_Topologie** mit allen Templates des Teams bereit –
 ohne Klicken in der Oberfläche. Warum kein eigener Fork: siehe `docs/H7_Semaphore_Fork_Analyse.md`.
 
 ```

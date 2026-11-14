@@ -31,7 +31,8 @@ def current(views=tuple(CONFIG['ansichten']), templates=()):
         'views': [{'id': i + 10, 'title': t, 'position': i + 1} for i, t in enumerate(views)],
         'templates': list(templates),
         'inventories': [{'id': 2, 'name': 'windows'}, {'id': 1, 'name': 'server'}],
-        'environments': [{'id': 2, 'name': 'windows'}, {'id': 5, 'name': 'ENAF Semaphore API'}],
+        'environments': [{'id': 2, 'name': 'windows'}, {'id': 5, 'name': 'ENAF Semaphore API'},
+                         {'id': 3, 'name': 'ENAF Secrets'}, {'id': 1, 'name': 'standard'}],
         'repositories': [{'id': 1, 'name': 'ENAF Ansible Playbook'}, {'id': 7, 'name': 'ENAF Test-Branch'}],
     }
 
@@ -125,18 +126,45 @@ class TestPlan(unittest.TestCase):
         self.assertTrue(all(a['body']['view_id'] == 10 for a in plan['actions']))
 
     def test_assign_existing_only_view(self):
-        team = {'id': 8, 'name': 'Backup', 'playbook': 'playbooks/gns3_config_backup.yml', 'view_id': None,
+        cfg = dict(CONFIG, templates=[], bestehende_templates={'Fremd': 'Aufgaben'})
+        team = {'id': 8, 'name': 'Fremd', 'playbook': 'playbooks/fremd.yml', 'view_id': None,
                 'survey_vars': [{'name': 'gns3_project_name'}], 'inventory_id': 2}
         cur = current(templates=[team])
-        plan = S.enaf_sem_plan(CONFIG, cur, enums(), dict(OPT, assign_existing=True))
+        plan = S.enaf_sem_plan(cfg, cur, enums(), dict(OPT, assign_existing=True))
         act = [a for a in plan['actions'] if a['method'] == 'PUT']
         self.assertEqual(len(act), 1)
         body = act[0]['body']
-        self.assertEqual(body['view_id'], 10 + CONFIG['ansichten'].index('Konfigurationen'))
+        self.assertEqual(body['view_id'], 10 + CONFIG['ansichten'].index('Aufgaben'))
         self.assertEqual(body['playbook'], team['playbook'])        # sonst nichts veraendert
         self.assertEqual(body['survey_vars'], team['survey_vars'])
-        off = S.enaf_sem_plan(CONFIG, cur, enums(), OPT)
+        off = S.enaf_sem_plan(cfg, cur, enums(), OPT)
         self.assertFalse(any(a['method'] == 'PUT' for a in off['actions']))
+
+
+class TestAlleTemplates(unittest.TestCase):
+    """enaf_projekt.yml enthaelt alle Templates des Teams (Henry H1/H2, Mattias H3/H4, Laurin H5-H7)."""
+
+    TEAM = ('H1 Check', 'H1 v4', 'H1 v6', 'Windows Test', 'H2_Check_Topology', 'H2_Build_Topology',
+            'H2_Delete_Topologie', 'H2 Check Novatec', 'H2 NovaTech aufbauen', 'Backup', 'Config-Recovery',
+            'GNS3 Discover', 'Update')
+
+    def test_team_templates_present(self):
+        names = [t['name'] for t in CONFIG['templates']]
+        self.assertEqual(len(names), len(set(names)), 'doppelte Template-Namen')
+        for n in self.TEAM:
+            self.assertIn(n, names)
+        for t in CONFIG['templates']:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, t['playbook'])), t['playbook'])
+
+    def test_several_variable_groups(self):
+        plan = S.enaf_sem_plan(CONFIG, current(), enums(), OPT)
+        h1 = [a['body'] for a in plan['actions'] if a['body']['name'] == 'H1 v4'][0]
+        self.assertEqual(h1['environment_id'], 2)
+        self.assertEqual(h1['environment_ids'], [2, 3])
+        tpls = stored(plan['actions'])
+        tpls[[t['name'] for t in tpls].index('H1 v4')]['environment_ids'] = [2]
+        again = S.enaf_sem_plan(CONFIG, current(templates=tpls), enums(), OPT)
+        self.assertEqual([a['text'] for a in again['actions']], ['Template aktualisieren: H1 v4 (environment_ids)'])
 
 
 class TestServerAufgaben(unittest.TestCase):

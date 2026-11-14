@@ -12,6 +12,8 @@
 # =============================================================================
 from __future__ import annotations
 
+import base64
+import os
 import re
 from xml.sax.saxutils import escape, quoteattr
 
@@ -105,16 +107,44 @@ def _text_svg(d):
     return '<svg height="%s" width="%s"><text %s>%s</text></svg>' % (_num(h), _num(w), inner, escape(text))
 
 
-def drawing_svg(d):
+IMAGE_TYPES = {".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".gif": "gif"}
+
+
+def _image_svg(d, image_dir):
+    """Bild (z. B. Hintergrund) als SVG mit eingebettetem base64. GNS3 speichert es beim Anlegen selbst
+    als Datei unter project-files/images (wie ein in der GUI eingefuegtes Bild)."""
+    rel = str(d["image"])
+    if rel.startswith(("/", "\\")) or ".." in rel.replace("\\", "/").split("/"):
+        raise ValueError("Bildpfad %r: nur relativ zur Topologie-Datei, ohne '..'" % rel)
+    ext = os.path.splitext(rel)[1].lower()
+    if ext not in IMAGE_TYPES:
+        raise ValueError("Bild %r: nur .jpg, .png oder .gif" % rel)
+    if image_dir is None:                      # nur Pruefung ohne Dateizugriff (z. B. Konverter-Kontrolle)
+        data = b""
+    else:
+        path = os.path.join(str(image_dir), rel)
+        if not os.path.isfile(path):
+            raise ValueError("Bild %r fehlt (%s)" % (rel, path))
+        with open(path, "rb") as f:
+            data = f.read()
+    w, h = _num(d.get("w", 100)), _num(d.get("h", 100))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" height="%s" width="%s">'
+            '<image height="%s" width="%s" xlink:href="data:image/%s;base64,%s" /></svg>'
+            % (h, w, h, w, IMAGE_TYPES[ext], base64.b64encode(data).decode("ascii")))
+
+
+def drawing_svg(d, image_dir=None):
     """Topologie-Eintrag unter 'drawings' -> SVG-String fuer die GNS3-API."""
     if "svg" in d:
         return str(d["svg"])
+    if "image" in d:
+        return _image_svg(d, image_dir)
     if "text" in d:
         return _text_svg(d)
     for kind in ("rect", "ellipse", "line"):
         if kind in d:
             return _shape_svg(kind, d[kind])
-    raise ValueError("unbekannte Zeichnung (erwartet text, rect, ellipse, line oder svg)")
+    raise ValueError("unbekannte Zeichnung (erwartet text, rect, ellipse, line, image oder svg)")
 
 
 # ---------------------------------------------------------------------------
@@ -130,7 +160,7 @@ def _endpoint(raw):
     raise ValueError("Endpunkt muss [Geraet, Port] sein, ist %r" % (raw,))
 
 
-def gns3topo_plan(topo, templates=None, design=True, default_compute="vm"):
+def gns3topo_plan(topo, templates=None, design=True, default_compute="vm", image_dir=None):
     templates = dict(templates or {})
     errors, warnings = [], []
     if not isinstance(topo, dict):
@@ -236,7 +266,7 @@ def gns3topo_plan(topo, templates=None, design=True, default_compute="vm"):
     if design:
         for i, d in enumerate(topo.get("drawings") or []):
             try:
-                drawings.append({"svg": drawing_svg(d), "x": int(d.get("x", 0)), "y": int(d.get("y", 0)),
+                drawings.append({"svg": drawing_svg(d, image_dir), "x": int(d.get("x", 0)), "y": int(d.get("y", 0)),
                                  "z": int(d.get("z", 1)), "rotation": int(d.get("rotation", 0)),
                                  "locked": bool(d.get("locked", False))})
             except (KeyError, TypeError, ValueError) as e:

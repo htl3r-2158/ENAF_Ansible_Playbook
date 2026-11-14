@@ -84,7 +84,7 @@ jobs:
           ansible-playbook -i tests/sim/inventory.yml playbooks/h6_auswertung.yml -e enaf_aufgaben_dir="$SRV" \
             -e topologie=klasse1/novatech_auto | tee "$RUNNER_TEMP/h6srv.log"
           grep -q "vom Server" "$RUNNER_TEMP/h6srv.log"
-          grep -q "pc-loesung .*100.0 .*Sehr gut" "$RUNNER_TEMP/h6srv.log"
+          grep -q "pc-loesung .*/66 .*Sehr gut" "$RUNNER_TEMP/h6srv.log"   # Schema vom Server (66 P.), nicht Repo (95 P.)
 
       - name: Windows-Installer (PowerShell-Syntax)
         shell: pwsh

@@ -1,0 +1,12 @@
+---
+# Gemeinsames Inventory für den Raum 061
+all:
+  children:
+    gns3_hosts:
+      children:
+        windows:
+          hosts:
+            win-client113:
+              ansible_host: 10.0.76.113
+            #win-client114:
+             # ansible_host: 10.0.76.114

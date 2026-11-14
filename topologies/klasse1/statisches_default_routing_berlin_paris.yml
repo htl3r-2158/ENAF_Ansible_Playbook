@@ -1,0 +1,211 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: Statisches_Default_Routing_Berlin_Paris
+klasse: 1
+beschreibung: Statisches und Default-Routing Berlin/Paris
+quelle: Statisches_Default_Routing_Berlin_Paris.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2000
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 45
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: WEB, type: vpcs, x: 90, y: -367, symbol: ':/symbols/classic/server.svg', label: {x: 55, y: 23}}
+  - {name: PROVIDER, type: iosv, x: 82, y: -160, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: PC-BERLIN, type: vpcs, x: -448, y: 88, symbol: ':/symbols/classic/computer.svg', label: {x: -10, y: 61}}
+  - {name: R-BERLIN, type: iosv, x: 82, y: 90, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 68, y: -19}}
+  - {name: SW-BERLIN, type: ethernet_switch, x: -191, y: 102, symbol: ':/symbols/classic/ethernet_switch.svg', label: {x: -8, y: -25}}
+  - {name: PC-PARIS, type: vpcs, x: 612, y: 348, symbol: ':/symbols/classic/computer.svg', label: {x: -5, y: 61}}
+  - {name: R-PARIS, type: iosv, x: 82, y: 350, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 0, y: 58}}
+  - {name: SW-PARIS, type: ethernet_switch, x: 349, y: 362, symbol: ':/symbols/classic/ethernet_switch.svg', label: {x: -3, y: -25}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [PROVIDER, Gi0/0], b: [WEB, Ethernet0]}
+  - {a: [PROVIDER, Gi0/1], b: [R-BERLIN, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-BERLIN, Gi0/1], b: [SW-BERLIN, Ethernet0]}
+  - {a: [SW-BERLIN, Ethernet1], b: [PC-BERLIN, Ethernet0]}
+  - {a: [R-BERLIN, Gi0/2], b: [R-PARIS, Gi0/0]}
+  - {a: [R-PARIS, Gi0/1], b: [SW-PARIS, Ethernet0]}
+  - {a: [SW-PARIS, Ethernet2], b: [PC-PARIS, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -75, y: -432, z: -1, rect: {w: 410, h: 370, fill: '#f8cecc', stroke: '#b85450', stroke_width: 2}}
+  - {x: -535, y: 18, z: -1, rect: {w: 870, h: 220, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 2}}
+  - {x: -115, y: 288, z: -1, rect: {w: 910, h: 220, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -795, y: -508, z: 3, text: 'Statisches und Default-Routing        Name: ____________________    Datum: __________    Klasse: ________', font: {family: Arial, size: 15.0, bold: true}, w: 1139, h: 32}
+  - {x: -63, y: -424, z: 3, text: INTERNET, font: {family: Arial, size: 12.0, bold: true}, w: 97, h: 27}
+  - x: -523
+    y: 26
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 113
+    h: 43
+    text: |-
+      LAN_BERLIN
+      10.40.8.96/27
+  - x: 665
+    y: 296
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 119
+    h: 43
+    text: |-
+      LAN_PARIS
+      172.20.48.0/21
+  - x: 127
+    y: -251
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 104
+    h: 39
+    text: |-
+      Web
+      145.30.7.40/29
+  - x: 127
+    y: -26
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 104
+    h: 39
+    text: |-
+      ISP-Netz
+      85.12.44.20/30
+  - x: 127
+    y: 244
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 112
+    h: 39
+    text: |-
+      Transfer
+      192.168.77.8/30
+  - {x: 67, y: -203, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 67, y: -100, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 67, y: 32, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 20, y: 124, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 67, y: 185, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 67, y: 289, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 171, y: 384, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - x: 155
+    y: -107
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 178
+    h: 39
+    text: |-
+      Gi0/0: ________________
+      Gi0/1: ________________
+  - x: 155
+    y: 138
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 178
+    h: 55
+    text: |-
+      Gi0/0: ________________
+      Gi0/1: ________________
+      Gi0/2: ________________
+  - x: -105
+    y: 360
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 178
+    h: 39
+    text: |-
+      Gi0/0: ________________
+      Gi0/1: ________________
+  - {x: 161, y: -302, z: 3, text: 'IP: ________________', font: {family: Arial, size: 10.0}, w: 157, h: 24}
+  - x: -499
+    y: 177
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 168
+    h: 39
+    text: |-
+      IP: ________________
+      GW: ________________
+  - x: 561
+    y: 437
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 168
+    h: 39
+    text: |-
+      IP: ________________
+      GW: ________________
+  - {x: 375, y: -432, z: 2, rect: {w: 391, h: 316, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: 382
+    y: -425
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 378
+    h: 302
+    text: |-
+      STATISCHES UND DEFAULT-ROUTING
+    
+      Ziele:
+        - PC-BERLIN und PC-PARIS können einander pingen.
+        - PC-BERLIN und PC-PARIS erreichen den Server WEB.
+    
+      Schritte:
+      0. IP-Adressen berechnen:
+           Endgeräte: erste gültige Adresse im Netz
+           Router: letzte gültige Adresse im Netz
+           Transfernetze (/30): der Router näher am Internet
+           bekommt die letzte, der andere die erste Adresse
+      1. Verkabelung prüfen (ist schon fertig)
+      2. Alle Netzwerkschnittstellen konfigurieren
+      3. Statisches Routing zwischen R-BERLIN und R-PARIS
+      4. Default-Routing Richtung PROVIDER
+      5. PROVIDER: Routen zurück in beide LANs
+           (sonst kommt keine Antwort zurück)
+      6. Testen: Ping zwischen den PCs und zum Server WEB
+  - {x: -795, y: -432, z: 2, rect: {w: 489, h: 189, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -788
+    y: -425
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 476
+    h: 176
+    text: |-
+      IP-TABELLE
+      Gerät      IF     IP-Adresse        Präfix  Gateway
+      WEB        eth0   _______________   ___     _______________
+      PROVIDER   Gi0/0  _______________   ___
+      PROVIDER   Gi0/1  _______________   ___
+      R-BERLIN   Gi0/0  _______________   ___
+      R-BERLIN   Gi0/1  _______________   ___
+      R-BERLIN   Gi0/2  _______________   ___
+      R-PARIS    Gi0/0  _______________   ___
+      R-PARIS    Gi0/1  _______________   ___
+      PC-BERLIN  eth0   _______________   ___     _______________
+      PC-PARIS   eth0   _______________   ___     _______________
+  - {x: -795, y: -229, z: 2, rect: {w: 440, h: 161, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -788
+    y: -222
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 386
+    h: 148
+    text: |-
+      HINWEISE GNS3 / IOSv
+      rot = Provider-Link
+      SW-BERLIN und SW-PARIS sind einfache GNS3-Switches,
+         die keine Konfiguration brauchen.
+      Router-Interfaces: no shutdown nicht vergessen!
+      WEB ist ein VPCS: Webseiten kann man in GNS3 nicht
+         aufrufen, Ziel 2 wird mit Ping getestet.
+      VPCS:  ip <IP>/<Präfix> <Gateway>,  save,  ping <Ziel>
+      Portnamen einblenden: View > Show interface labels

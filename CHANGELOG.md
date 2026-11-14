@@ -6,6 +6,13 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Neu (Aufgaben ohne GitHub)
+- „Neue Aufgabe aus Musterlösung“ legt Bewertungsschema und Topologie am Semaphore-Server ab
+  (`/tmp/semaphore/enaf_aufgaben`) und die Musterlösung der Router/Switches als H3-Sicherung (Version
+  `musterloesung`), sodass Mattias' Config-Recovery sie einspielen kann. Auswertung und „Unterricht starten“
+  finden Aufgaben am Server (Vorrang vor dem Repository). Template „Auswahllisten aktualisieren“ frischt nur die
+  Auswahllisten auf. Henrys H2- und Mattias' H3/H4-Dateien bleiben unverändert.
+
 ### Entfernt
 - Eigene Test-Playbooks und -Dateien (`tests/e2e/`, `tests/durchlauf/`) sowie die TEST-Templates in Semaphore:
   Tests am Client laufen nur noch über die Team-Templates (H2, H3 „Backup“, H4 „Config-Recovery“, H6).

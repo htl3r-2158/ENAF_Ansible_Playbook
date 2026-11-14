@@ -96,6 +96,9 @@ def enaf_sem_plan(config, current, enums, options):
             return None
         return table[name]['id']
 
+    if options.get('nur_auswahllisten'):
+        return _plan_lists(config, tpls, enums, pid, prefix)
+
     for t in config.get('templates', []) or []:
         name = prefix + t['name']
         view_title = vprefix + t['ansicht'] if t.get('ansicht') else None
@@ -160,8 +163,51 @@ def enaf_sem_plan(config, current, enums, options):
     return {'actions': actions, 'summary': summary, 'errors': errors}
 
 
-def enaf_sem_enum(paths, root, label_key='name'):
-    """Dateipfade (am Controller) -> Survey-Werte [{'name': 'Klasse 1 – Titel', 'value': 'klasse1/datei'}]"""
+def _plan_lists(config, tpls, enums, pid, prefix):
+    """Nur Auswahllisten (werte: "@...") bestehender Templates auffrischen. Alles andere am Template - auch
+    manuelle Aenderungen in Semaphore - bleibt unveraendert; fehlende Templates werden NICHT angelegt."""
+    errors, actions, summary = [], [], []
+    for t in config.get('templates', []) or []:
+        lists = dict((s['name'], s['werte'][1:]) for s in (t.get('survey') or [])
+                     if isinstance(s.get('werte'), str) and s['werte'].startswith('@'))
+        if not lists:
+            continue
+        name = prefix + t['name']
+        cur = tpls.get(name)
+        if cur is None:
+            summary.append('FEHLT    %s (Template nicht gefunden, nichts geaendert)' % name)
+            continue
+        new_vars, changed = [], []
+        for v in cur.get('survey_vars') or []:
+            v = dict(v)
+            key = lists.get(v.get('name'))
+            if key is not None:
+                if key not in enums:
+                    errors.append('%s: unbekannte Auswahlliste @%s' % (name, key))
+                    continue
+                values = [{'name': str(x['name']), 'value': str(x['value'])} for x in enums[key]]
+                if [(x.get('name'), x.get('value')) for x in (v.get('values') or [])] != \
+                        [(x['name'], x['value']) for x in values]:
+                    changed.append(v['name'])
+                v['values'] = values
+            new_vars.append(v)
+        if changed:
+            body = dict(cur, survey_vars=new_vars, project_id=pid)
+            for k in ('last_task', 'tasks', 'permissions', 'jwt_params'):
+                body.pop(k, None)
+            actions.append({'method': 'PUT', 'path': '/project/%s/templates/%s' % (pid, cur['id']), 'status': [204],
+                            'body': body, 'text': 'Auswahlliste aktualisieren: %s (%s)' % (name, ', '.join(changed))})
+            summary.append('LISTE    %s: %s' % (name, ', '.join(changed)))
+        else:
+            summary.append('OK       %s' % name)
+    return {'actions': actions, 'summary': summary, 'errors': errors}
+
+
+def enaf_sem_enum(paths, root, label_key='name', server=False):
+    """Dateipfade (am Controller) -> Survey-Werte [{'name': 'Klasse 1 – Titel', 'value': 'klasse1/datei'}]
+
+    server=True: Aufgabe vom Semaphore-Server (erfasst mit "Neue Aufgabe aus Musterloesung") - Kennzeichen im Namen.
+    """
     import yaml
     out = []
     for path in sorted(paths or []):
@@ -175,11 +221,18 @@ def enaf_sem_enum(paths, root, label_key='name'):
             data = {}
         title = data.get('beschreibung') or data.get(label_key) or rel
         klasse = rel.split('/')[0].replace('klasse', 'Klasse ')
-        out.append({'name': '%s – %s' % (klasse, str(title)[:70]), 'value': rel})
+        out.append({'name': '%s – %s%s' % (klasse, str(title)[:70], ' (Server)' if server else ''), 'value': rel})
     return out
+
+
+def enaf_sem_enum_merge(repo, server):
+    """Repository- und Server-Liste zusammenfuehren; gibt es eine Aufgabe in beiden, gilt der Server-Eintrag."""
+    merged = dict((v['value'], v) for v in (repo or []))
+    merged.update((v['value'], v) for v in (server or []))
+    return [merged[k] for k in sorted(merged)]
 
 
 class FilterModule(object):
     def filters(self):
         return {'enaf_sem_plan': enaf_sem_plan, 'enaf_sem_view_actions': enaf_sem_view_actions,
-                'enaf_sem_enum': enaf_sem_enum}
+                'enaf_sem_enum': enaf_sem_enum, 'enaf_sem_enum_merge': enaf_sem_enum_merge}

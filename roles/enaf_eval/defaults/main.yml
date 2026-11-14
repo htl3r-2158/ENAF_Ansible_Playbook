@@ -8,6 +8,19 @@ topologie: ""
 enaf_eval_dir: "{{ (playbook_dir ~ '/../evaluation') | ansible.builtin.realpath }}"
 enaf_eval_topo_dir: "{{ (playbook_dir ~ '/../topologies') | ansible.builtin.realpath }}"
 
+# Aufgaben am Semaphore-Server (ohne GitHub): "Neue Aufgabe aus Musterloesung" legt Bewertungsschema und Topologie
+# hier ab (<dir>/evaluation/<klasse>/<name>.yml, <dir>/topologies/<klasse>/<name>.yml). Auswertung und
+# "Unterricht starten" finden sie dort; gibt es dieselbe Aufgabe auch im Repository, gilt die Version am Server.
+# /tmp/semaphore ist im Semaphore-Container ein dauerhaftes Volume (wie die H3-Sicherungen).
+enaf_aufgaben_dir: /tmp/semaphore/enaf_aufgaben
+enaf_eval_server_dir: "{{ enaf_aufgaben_dir }}/evaluation"
+enaf_eval_server_topo_dir: "{{ enaf_aufgaben_dir }}/topologies"
+
+# Musterloesung zusaetzlich als H3-Sicherung ablegen (Format und Ordner wie gns3_config_backup.yml), damit
+# Mattias' "Config-Recovery" sie mit Version "musterloesung" auf jeden PC einspielen kann (nur Router/Switches).
+enaf_backup_root: /tmp/semaphore/enaf_backups
+enaf_musterloesung_version: musterloesung
+
 # GNS3-Projekt am Schueler-PC; leer = "name" aus dem Bewertungsschema
 enaf_eval_project_name: ""
 

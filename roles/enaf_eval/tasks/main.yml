@@ -1,21 +1,32 @@
 # ENAF Ziel-H6/O4 - Auswertung je Schueler-PC
 #   Schema laden -> Ist-Stand am PC auslesen (Konsole, nur lesend) -> Parameter erkennen
 #   -> Pings -> bewerten -> Feedback im Log (+ optional HTML am PC)
-- name: Verfuegbare Bewertungsschemata suchen
+- name: Verfuegbare Bewertungsschemata suchen (Repository und Server)
   ansible.builtin.find:
-    paths: "{{ enaf_eval_dir }}"
+    paths: "{{ item }}"
     patterns: "*.yml"
     recurse: true
   delegate_to: localhost
   run_once: true
+  loop: ["{{ enaf_eval_dir }}", "{{ enaf_eval_server_dir }}"]
   register: enaf_eval_found
 
 - name: Liste der Schemata
   ansible.builtin.set_fact:
-    enaf_eval_available: >-
-      {{ enaf_eval_found.files | map(attribute='path')
+    enaf_eval_repo_list: >-
+      {{ enaf_eval_found.results[0].files | map(attribute='path')
          | map('regex_replace', '^' ~ (enaf_eval_dir | regex_escape) ~ '/', '')
-         | map('regex_replace', '\.yml$', '') | sort }}
+         | map('regex_replace', '\.yml$', '') | list }}
+    enaf_eval_server_list: >-
+      {{ enaf_eval_found.results[1].files | default([]) | map(attribute='path')
+         | map('regex_replace', '^' ~ (enaf_eval_server_dir | regex_escape) ~ '/', '')
+         | map('regex_replace', '\.yml$', '') | list }}
+  run_once: true
+
+- name: Alle Aufgaben
+  ansible.builtin.set_fact:
+    enaf_eval_available: "{{ (enaf_eval_repo_list + enaf_eval_server_list) | unique | sort }}"
+    enaf_eval_from_server: "{{ topologie in enaf_eval_server_list }}"
   run_once: true
 
 - name: Aufgabe muss gewaehlt und vorhanden sein
@@ -32,9 +43,21 @@
 
 - name: Bewertungsschema und (falls vorhanden) H2-Topologie laden
   ansible.builtin.set_fact:
-    enaf_eval_rubric: "{{ lookup('ansible.builtin.file', enaf_eval_dir ~ '/' ~ topologie ~ '.yml') | from_yaml }}"
+    enaf_eval_rubric: >-
+      {{ lookup('ansible.builtin.file', (enaf_eval_server_dir if enaf_eval_from_server else enaf_eval_dir)
+                ~ '/' ~ topologie ~ '.yml') | from_yaml }}
     enaf_eval_topo: >-
-      {{ (lookup('ansible.builtin.file', enaf_eval_topo_dir ~ '/' ~ topologie ~ '.yml', errors='ignore') or '{}') | from_yaml }}
+      {{ (lookup('ansible.builtin.file', enaf_eval_server_topo_dir ~ '/' ~ topologie ~ '.yml', errors='ignore')
+          or lookup('ansible.builtin.file', enaf_eval_topo_dir ~ '/' ~ topologie ~ '.yml', errors='ignore')
+          or '{}') | from_yaml }}
+  run_once: true
+
+- name: Herkunft des Bewertungsschemas
+  ansible.builtin.debug:
+    msg: >-
+      Aufgabe {{ topologie }}: Bewertungsschema
+      {{ 'vom Server (' ~ enaf_eval_server_dir ~ ', erfasst mit "Neue Aufgabe aus Musterloesung")'
+         if enaf_eval_from_server else 'aus dem Repository (evaluation/)' }}
   run_once: true
 
 - name: Auszulesende Geraete, show-Befehle und Passwoerter bestimmen

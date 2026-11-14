@@ -22,6 +22,7 @@ def enums():
         root = os.path.join(ROOT, folder).replace('\\', '/')
         paths = [p.replace('\\', '/') for p in glob.glob(os.path.join(ROOT, folder, '**', '*.yml'), recursive=True)]
         out[key] = S.enaf_sem_enum(paths, root)
+    out['lerntopologien'] = list(out['topologien'])
     return out
 
 
@@ -136,6 +137,48 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(body['survey_vars'], team['survey_vars'])
         off = S.enaf_sem_plan(CONFIG, cur, enums(), OPT)
         self.assertFalse(any(a['method'] == 'PUT' for a in off['actions']))
+
+
+class TestServerAufgaben(unittest.TestCase):
+    """Aufgaben vom Server (Neue Aufgabe aus Musterloesung, ohne GitHub) in den Auswahllisten."""
+
+    def test_merge_server_wins_and_is_marked(self):
+        repo = [{'name': 'Klasse 1 – A', 'value': 'klasse1/a'}, {'name': 'Klasse 1 – B', 'value': 'klasse1/b'}]
+        server = [{'name': 'Klasse 1 – B neu (Server)', 'value': 'klasse1/b'}, {'name': 'Klasse 2 – C (Server)', 'value': 'klasse2/c'}]
+        merged = S.enaf_sem_enum_merge(repo, server)
+        self.assertEqual([v['value'] for v in merged], ['klasse1/a', 'klasse1/b', 'klasse2/c'])
+        self.assertEqual(merged[1]['name'], 'Klasse 1 – B neu (Server)')
+
+    def test_enum_marks_server(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'klasse1'))
+        path = os.path.join(d, 'klasse1', 'vlan.yml')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('name: VLAN\nbeschreibung: VLAN Grundlagen\n')
+        out = S.enaf_sem_enum([path.replace(os.sep, '/')], d.replace(os.sep, '/'), server=True)
+        self.assertEqual(out, [{'name': 'Klasse 1 – VLAN Grundlagen (Server)', 'value': 'klasse1/vlan'}])
+
+    def test_only_lists_changes_nothing_else(self):
+        live = {'id': 12, 'name': 'H6 Auswertung', 'playbook': 'playbooks/h6_auswertung.yml', 'view_id': 99,
+                'description': 'von Hand geaendert', 'arguments': '[]', 'inventory_id': 2,
+                'survey_vars': [{'name': 'topologie', 'type': 'enum', 'values': [{'name': 'alt', 'value': 'klasse1/alt'}]},
+                                {'name': 'enaf_pcs', 'type': '', 'values': None}]}
+        team = {'id': 25, 'name': 'H2_Build_Topology', 'survey_vars': [{'name': 'topologie', 'values': []}]}
+        e = enums()
+        e['auswertungen'] = e['auswertungen'] + [{'name': 'Klasse 2 – Neu (Server)', 'value': 'klasse2/neu'}]
+        plan = S.enaf_sem_plan(CONFIG, current(templates=[live, team]), e, dict(OPT, nur_auswahllisten=True))
+        self.assertEqual(plan['errors'], [])
+        self.assertEqual(len(plan['actions']), 1)                    # nur H6, nichts angelegt, Henrys Template nicht
+        body = plan['actions'][0]['body']
+        self.assertEqual(body['id'], 12)
+        for k in ('playbook', 'view_id', 'description', 'arguments', 'inventory_id'):
+            self.assertEqual(body[k], live[k])
+        self.assertIn('klasse2/neu', [v['value'] for v in body['survey_vars'][0]['values']])
+        self.assertEqual(body['survey_vars'][1], live['survey_vars'][1])
+        again = S.enaf_sem_plan(CONFIG, current(templates=[dict(live, survey_vars=body['survey_vars']), team]), e,
+                                dict(OPT, nur_auswahllisten=True))
+        self.assertEqual(again['actions'], [])
 
 
 if __name__ == '__main__':

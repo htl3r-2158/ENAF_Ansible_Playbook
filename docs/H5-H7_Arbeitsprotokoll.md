@@ -367,3 +367,20 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
 - **Nebenbefund:** Erfassung #106 (13.11.) stammt aus einem Teilstand (keine PCs, Pings, Banner; 52 statt 95 Punkte)
   und ersetzt das Repo-Schema deshalb nicht. Eine neue Erfassung braucht eine vollständige Musterlösung am Gerät,
   eingespielt über „Config-Recovery“ aus einer „Backup“-Sicherung.
+
+## 13. Aufgaben ohne GitHub, Musterlösung über Config-Recovery (14.11.2026)
+
+- **Auftrag:** Musterlösung soll mit den Team-Playbooks eingespielt werden (H2 baut auf, H4 spielt ein) und
+  nicht über GitHub hochgeladen werden müssen; Ablage am Server. Nur eigene Dateien (H5–H7) ändern.
+- **Erfassen (H7):** nach Selbsttest 100 % am Controller ablegen: `enaf_aufgaben_dir/evaluation|topologies/
+  <klasse>/<name>.yml` und je Router/Switch `enaf_backup_root/<pc>/<Projekt>/musterloesung/<Gerät>.cfg` für alle
+  PCs im Inventory – genau das Layout von `gns3_config_backup.yml`, darum spielt `Config-Recovery` mit Version
+  `musterloesung` die Lösung ein, ohne dass Mattias' Playbook geändert wird. VPCS deckt H4 nicht ab.
+- **Auswertung (H6):** sucht Schemata im Repository und am Server; der Server hat Vorrang, das Log nennt die Herkunft.
+- **Unterricht starten (H5):** gibt Henrys Rolle nur `gns3topo_dir` (Server-Ordner, wenn die Topologie dort liegt).
+  Henrys eigene H2-Templates bleiben bei `@topologien` (nur Repository), weil seine Playbooks nur dort lesen.
+- **Auswahllisten (H5):** neue Listen `@lerntopologien` / `@auswertungen` mit Server-Aufgaben („(Server)“);
+  Modus `enaf_semaphore_nur_auswahllisten` ändert nur die Werte bestehender Auswahlfelder (Template „Auswahllisten
+  aktualisieren“), legt nichts an und lässt manuelle Änderungen an Templates stehen.
+- **Tests:** Unit-Tests 48/48; CI erfasst im Simulator, prüft Ablage + Sicherungsformat und wertet mit dem Schema
+  vom Server aus.

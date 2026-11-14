@@ -64,8 +64,10 @@ jobs:
           ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
         run: |
           OUT="$RUNNER_TEMP/aufgabe" && mkdir -p "$OUT"
+          SRV="$RUNNER_TEMP/server_aufgaben" && BAK="$RUNNER_TEMP/server_backups"
           ansible-playbook -i tests/sim/inventory.yml playbooks/enaf_aufgabe_erfassen.yml -e enaf_pcs=pc-loesung \
             -e enaf_eval_test_state="$ENAF_STATE_DIR/capture.json" -e enaf_aufgabe_test_ausgabe="$OUT" \
+            -e enaf_aufgaben_dir="$SRV" -e enaf_backup_root="$BAK" \
             -e aufgabe_projekt=PLF_Vorbereitung_NovaTech -e aufgabe_klasse=klasse1 -e '{"aufgabe_name": "NovaTech Auto"}' \
             -e aufgabe_parameter=x=5 -e aufgabe_muster=172.31.x.,10.11.x.,10.12.x.,10.13.x. | tee "$RUNNER_TEMP/auf.log"
           grep -q "Selbsttest: OK - Musterloesung ergibt 100 %" "$RUNNER_TEMP/auf.log"
@@ -73,6 +75,16 @@ jobs:
           ls -l "$OUT"
           python tools/enaf_aufgabe.py pruefen "$OUT/bewertung.yml"
           python tools/enaf_aufgabe.py bewerten "$OUT/bewertung.yml" "$ENAF_STATE_DIR/broken.json" | head -5
+          # Ablage am Server (ohne GitHub): Schema + Topologie, Musterloesung im Format der H3-Sicherung
+          test -f "$SRV/evaluation/klasse1/novatech_auto.yml"
+          test -f "$SRV/topologies/klasse1/novatech_auto.yml"
+          ls "$BAK"/*/PLF_Vorbereitung_NovaTech/musterloesung/
+          grep -lq "Current configuration\|Building configuration" "$BAK"/pc-loesung/PLF_Vorbereitung_NovaTech/musterloesung/R-ZENTRALE.cfg
+          # Auswertung findet die Aufgabe am Server (nicht im Repository)
+          ansible-playbook -i tests/sim/inventory.yml playbooks/h6_auswertung.yml -e enaf_aufgaben_dir="$SRV" \
+            -e topologie=klasse1/novatech_auto | tee "$RUNNER_TEMP/h6srv.log"
+          grep -q "vom Server" "$RUNNER_TEMP/h6srv.log"
+          grep -q "pc-loesung .*/66 .*Sehr gut" "$RUNNER_TEMP/h6srv.log"   # Schema vom Server (66 P.), nicht Repo (95 P.)
 
       - name: Windows-Installer (PowerShell-Syntax)
         shell: pwsh

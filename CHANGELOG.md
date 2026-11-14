@@ -6,6 +6,10 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Entfernt
+- Eigene Test-Playbooks und -Dateien (`tests/e2e/`, `tests/durchlauf/`) sowie die TEST-Templates in Semaphore:
+  Tests am Client laufen nur noch über die Team-Templates (H2, H3 „Backup“, H4 „Config-Recovery“, H6).
+
 ### Geändert
 - „Neue Aufgabe aus Musterlösung“: Der Aufgabenname wird automatisch in einen gültigen Dateinamen umgewandelt
   (klein, `_` statt Leerzeichen, Umlaute ausgeschrieben) statt den Lauf abzubrechen.

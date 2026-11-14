@@ -14,6 +14,7 @@
 # was sich nicht 1:1 als Kurzform darstellen laesst, bleibt als SVG erhalten.
 # =============================================================================
 import argparse
+import struct
 import importlib.util
 import io
 import json
@@ -183,14 +184,52 @@ def load_project(path):
         if not gns3:
             sys.exit("Im Archiv ist keine .gns3-Datei: %s" % path)
         proj = json.loads(z.read(gns3[0]).decode("utf-8"))
-        images = {os.path.basename(n): z.read(n).decode("utf-8", "replace")
-                  for n in z.namelist() if "/images/" in n and n.endswith(".svg")}
+        images = {}
+        for n in z.namelist():
+            if "/images/" in n and n.endswith(".svg"):
+                images[os.path.basename(n)] = z.read(n).decode("utf-8", "replace")
+            elif "/images/" in n and os.path.splitext(n)[1].lower() in gns3topo.IMAGE_TYPES:
+                images[os.path.basename(n)] = z.read(n)          # Bild (jpg/png/gif) als Bytes
         return proj, images
     with io.open(path, encoding="utf-8") as f:
-        return json.load(f), {}
+        proj = json.load(f)
+    # .gns3 im Projektordner: eingefuegte Bilder liegen daneben unter project-files/images
+    images = {}
+    img_dir = os.path.join(os.path.dirname(os.path.abspath(path)), "project-files", "images")
+    if os.path.isdir(img_dir):
+        for n in os.listdir(img_dir):
+            ext = os.path.splitext(n)[1].lower()
+            if ext == ".svg":
+                with io.open(os.path.join(img_dir, n), encoding="utf-8", errors="replace") as f:
+                    images[n] = f.read()
+            elif ext in gns3topo.IMAGE_TYPES:
+                with open(os.path.join(img_dir, n), "rb") as f:
+                    images[n] = f.read()
+    return proj, images
 
 
-def convert(proj, images, klasse=None, beschreibung=None, source=None):
+def image_size(data):
+    """(Breite, Hoehe) eines JPEG/PNG/GIF aus dem Dateikopf, sonst None"""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return struct.unpack(">II", data[16:24])
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return struct.unpack("<HH", data[6:10])
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker, size = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return w, h
+            i += 2 + size
+    return None
+
+
+def convert(proj, images, klasse=None, beschreibung=None, source=None, image_files=None):
+    """image_files: dict, in das eingefuegte Bilder als {relativer Pfad: Bytes} geschrieben werden (None = Bilder weglassen)"""
     warnings = []
     t = proj["topology"]
     by_id = {n["node_id"]: n for n in t["nodes"]}
@@ -259,6 +298,18 @@ def convert(proj, images, klasse=None, beschreibung=None, source=None):
             base["locked"] = True
         svg = d["svg"]
         if not svg.lstrip().startswith("<"):
+            if isinstance(images.get(svg), bytes):        # eingefuegtes Bild (jpg/png/gif)
+                if image_files is None:
+                    warnings.append("Bild '%s' (x=%s, y=%s) uebersprungen (keine Ausgabedatei mit -o)" % (svg, d["x"], d["y"]))
+                    continue
+                rel = "images/" + svg
+                image_files[rel] = images[svg]
+                base["image"] = rel
+                size = image_size(images[svg])
+                if size:
+                    base["w"], base["h"] = int(size[0]), int(size[1])
+                drawings.append(base)
+                continue
             if svg in images:
                 svg = images[svg]
             else:
@@ -364,7 +415,9 @@ def main():
     proj, images = load_project(args.projekt)
     if args.name:
         proj["name"] = args.name
-    topo, warnings, raw = convert(proj, images, args.klasse, args.beschreibung, os.path.basename(args.projekt))
+    image_files = {} if args.out else None
+    topo, warnings, raw = convert(proj, images, args.klasse, args.beschreibung, os.path.basename(args.projekt),
+                                  image_files)
     text = to_yaml(topo)
 
     # Kontrolle: YAML zurueck lesen, Bauplan erzeugen, gegen das Original pruefen
@@ -379,6 +432,12 @@ def main():
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         with io.open(args.out, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
+        for rel, data in sorted(image_files.items()):
+            target = os.path.join(os.path.dirname(os.path.abspath(args.out)), rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as f:
+                f.write(data)
+            print("Bild gespeichert: %s (%d KB)" % (target, len(data) // 1024), file=sys.stderr)
     else:
         sys.stdout.write(text)
     types = sorted({n["type"] for n in topo["nodes"]})

@@ -73,13 +73,13 @@ Der erste Aufbau nach einem VM-Import dauert dadurch länger. Abschalten mit `gn
 5. **H2 Topologie entfernen**, dann noch einmal aufbauen. Die Dauer zeigt der `timer`-Callback (Ziel-O1).
 
 ## Neue Topologie aufnehmen (z. B. 3. Klasse)
-1. In GNS3 das fertige Projekt öffnen. Am besten *File > Export portable project* wählen (`.gns3project`). Nur dann sind eingefügte Bilder enthalten. Für Geräte, Verbindungen und Texte reicht auch die `.gns3`-Datei aus dem Projektordner.
+1. In GNS3 das fertige Projekt öffnen. Entweder *File > Export portable project* (`.gns3project`) oder den ganzen Projektordner nehmen (`.gns3`-Datei mit `project-files/images` daneben). Nur dann sind eingefügte Bilder enthalten. Die `.gns3`-Datei allein reicht für Geräte, Verbindungen und Texte.
 2. Umwandeln (Python 3 mit PyYAML, z. B. auf dem Ansible-Server):
    ```
    cd ENAF_Ansible_Playbook        # Repo-Root
    python3 tools/gns3_to_yaml.py ~/Topologie_Klasse3.gns3project --klasse 3 -o topologies/klasse3/vlan_grundlagen.yml
    ```
-   Das Werkzeug übersetzt jede Zeichnung zur Kontrolle zurück und vergleicht sie mit dem Original. Am Ende zeigt es Warnungen an, z. B. bei einem Bild, das fehlt, oder einem Gerätetyp, den es nicht erkennt.
+   Das Werkzeug übersetzt jede Zeichnung zur Kontrolle zurück und vergleicht sie mit dem Original. Eingefügte Bilder (jpg/png/gif, z. B. ein Hintergrund) legt es neben die Topologie unter `images/` und trägt sie als `image:` ein. Am Ende zeigt es Warnungen an, z. B. bei einem Bild, das fehlt, oder einem Gerätetyp, den es nicht erkennt.
 3. Committen. Ab dann steht die Topologie in Semaphore unter ihrem Namen zur Verfügung (`klasse3/vlan_grundlagen`).
 
 ## Aufbau einer Topologie-Datei
@@ -93,7 +93,8 @@ nodes:                                 # type -> Template laut gns3topo_template
 links:                                 # [Gerät, Port] - Port wie in GNS3 oder '@Adapter/Port'
   - {a: [R-PROVIDER, Gi0/1], b: [SW-INTERNET, Ethernet0]}
   - {a: [R-ZENTRALE, Gi0/0], b: [R-PROVIDER, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
-drawings:                              # Design: text / rect / ellipse / line / svg
+drawings:                              # Design: text / rect / ellipse / line / image / svg
+  - {x: -1705, y: -1012, z: -10, locked: true, image: images/hintergrund.jpg, w: 3409, h: 2024}   # Bild, Pfad relativ zur .yml
   - {x: -370, y: -552, z: -1, rect: {w: 720, h: 330, fill: '#f8cecc', stroke: '#b85450', stroke_width: 2}}
   - x: -358
     y: -544
@@ -107,5 +108,6 @@ Pflicht sind nur `name`, `nodes` (mit `name`, `type`, `x`, `y`) und `links`. All
 ## Bekannte Grenzen
 * Gegen einen Nachbau der GNS3-2.2-API getestet, noch nicht gegen echtes GNS3 2.2.61 am Client.
 * Das Bild in der NovaTech-Topologie (rechts oben, x=767/y=-545) ist in der `.gns3`-Datei nur als Verweis gespeichert. Mit einem `.gns3project`-Export kommt es mit.
+* Bilder werden beim Aufbau in den Bauplan eingebettet und über WinRM übertragen. Pro Topologie insgesamt höchstens etwa 1,5 MB an Bildern (Grenze von `ConvertFrom-Json` in Windows PowerShell 5.1); größere Bilder vorher verkleinern.
 * GNS3-Desktop zeigt ein über die API angelegtes Projekt erst nach *File > Open project*.
 * Gerätekonfigurationen (Startup-Configs) sind Ziel H4, nicht Teil von H2.

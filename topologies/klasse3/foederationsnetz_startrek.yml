@@ -1,0 +1,462 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: Foederationsnetz_StarTrek
+klasse: 3
+beschreibung: Föderationsnetz (Star Trek)
+quelle: Foederationsnetz_StarTrek.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2400
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 30
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: SW-ERDE, type: ethernet_switch, x: -351, y: -580, symbol: ':/symbols/classic/ethernet_switch.svg', label: {x: -2, y: -25}}
+  - {name: Starfleet-Web, type: vpcs, x: -499, y: -547, symbol: ':/symbols/classic/server.svg', label: {x: -25, y: 72}}
+  - {name: Memory-Alpha, type: iosv, x: -179, y: -547, symbol: ':/symbols/classic/server.svg', label: {x: -29, y: 72}}
+  - {name: R-ERDE, type: iosv, x: -348, y: -410, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: R-BETA, type: iosv, x: -348, y: -210, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: R-VULKAN, type: iosv, x: -928, y: -30, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -8, y: -25}}
+  - {name: R-ALPHA, type: iosv, x: -548, y: -30, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -74, y: -19}}
+  - {name: R-GAMMA, type: iosv, x: -148, y: -30, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 68, y: -19}}
+  - {name: R-ENTERPRISE, type: iosv, x: 172, y: -30, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -24, y: -25}}
+  - {name: HAUPTCOMPUTER, type: iosvl2, x: 420, y: -26, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -44, y: -25}}
+  - {name: Forscher_1, type: vpcs, x: -1347, y: 38, symbol: ':/symbols/classic/computer.svg', label: {x: -10, y: 61}}
+  - {name: SW-VULKAN-2, type: iosvl2, x: -1150, y: 44, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -28, y: -25}}
+  - {name: R-DELTA, type: iosv, x: -348, y: 150, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 72, y: 16}}
+  - {name: SW-VULKAN-1, type: iosvl2, x: -920, y: 154, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 57, y: 12}}
+  - {name: DECK-1, type: iosvl2, x: 270, y: 184, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -67, y: 12}}
+  - {name: DECK-2, type: iosvl2, x: 670, y: 184, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 57, y: 12}}
+  - {name: Sensor_1, type: vpcs, x: -1347, y: 258, symbol: ':/symbols/classic/computer.svg', label: {x: -4, y: 61}}
+  - {name: SW-VULKAN-3, type: iosvl2, x: -1150, y: 264, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -28, y: 50}}
+  - {name: Gast_1, type: vpcs, x: 188, y: 343, symbol: ':/symbols/classic/computer.svg', label: {x: 5, y: 61}}
+  - {name: Crew_1, type: vpcs, x: 368, y: 343, symbol: ':/symbols/classic/computer.svg', label: {x: 3, y: 61}}
+  - {name: Kommando_1, type: vpcs, x: 568, y: 343, symbol: ':/symbols/classic/computer.svg', label: {x: -19, y: 61}}
+  - {name: Admin_1, type: vpcs, x: 748, y: 343, symbol: ':/symbols/classic/computer.svg', label: {x: -2, y: 61}}
+  - {name: Borg-Server, type: vpcs, x: -149, y: 363, symbol: ':/symbols/classic/server.svg', label: {x: -21, y: 72}}
+  - {name: R-BORG, type: iosv, x: -348, y: 375, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -72, y: 16}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [R-ERDE, Gi0/1], b: [SW-ERDE, Ethernet0]}
+  - {a: [Memory-Alpha, Gi0/0], b: [SW-ERDE, Ethernet1]}
+  - {a: [Starfleet-Web, Ethernet0], b: [SW-ERDE, Ethernet2]}
+  - {a: [R-ERDE, Gi0/0], b: [R-BETA, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-BETA, Gi0/1], b: [R-ALPHA, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-BETA, Gi0/2], b: [R-GAMMA, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-ALPHA, Gi0/1], b: [R-GAMMA, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-ALPHA, Gi0/2], b: [R-DELTA, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-GAMMA, Gi0/2], b: [R-DELTA, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-ALPHA, Gi0/3], b: [R-VULKAN, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-GAMMA, Gi0/3], b: [R-ENTERPRISE, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-DELTA, Gi0/2], b: [R-BORG, Gi0/0], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-BORG, Gi0/1], b: [Borg-Server, Ethernet0]}
+  - {a: [R-VULKAN, Gi0/1], b: [SW-VULKAN-1, Gi0/0]}
+  - {a: [SW-VULKAN-1, Gi0/1], b: [SW-VULKAN-2, Gi0/1]}
+  - {a: [SW-VULKAN-1, Gi0/2], b: [SW-VULKAN-3, Gi0/1]}
+  - {a: [SW-VULKAN-2, Gi0/2], b: [SW-VULKAN-3, Gi0/2]}
+  - {a: [SW-VULKAN-2, Gi1/0], b: [Forscher_1, Ethernet0]}
+  - {a: [SW-VULKAN-3, Gi1/0], b: [Sensor_1, Ethernet0]}
+  - {a: [R-ENTERPRISE, Gi0/1], b: [HAUPTCOMPUTER, Gi0/0]}
+  - {a: [HAUPTCOMPUTER, Gi0/1], b: [DECK-1, Gi0/0], style: {width: 3, type: solid}}
+  - {a: [HAUPTCOMPUTER, Gi0/2], b: [DECK-2, Gi0/0], style: {width: 3, type: solid}}
+  - {a: [DECK-1, Gi0/1], b: [DECK-2, Gi0/1], style: {width: 3, type: solid}}
+  - {a: [DECK-1, Gi1/0], b: [Gast_1, Ethernet0]}
+  - {a: [DECK-1, Gi1/1], b: [Crew_1, Ethernet0]}
+  - {a: [DECK-2, Gi1/0], b: [Kommando_1, Ethernet0]}
+  - {a: [DECK-2, Gi1/1], b: [Admin_1, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -635, y: -652, z: -1, rect: {w: 640, h: 320, fill: '#dae8fc', fill_opacity: 0.9, stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -635, y: -282, z: -1, rect: {w: 640, h: 530, fill: '#e1d5e7', fill_opacity: 0.9, stroke: '#9673a6', stroke_width: 2}}
+  - {x: -635, y: 308, z: -1, rect: {w: 640, h: 220, fill: '#d5e8d4', fill_opacity: 0.9, stroke: '#4d8f3a', stroke_width: 2}}
+  - {x: -1425, y: -282, z: -1, rect: {w: 670, h: 690, fill: '#ffe6cc', fill_opacity: 0.9, stroke: '#d79b00', stroke_width: 2}}
+  - {x: 125, y: -282, z: -1, rect: {w: 780, h: 800, fill: '#fff2cc', fill_opacity: 0.9, stroke: '#b8a02e', stroke_width: 2}}
+  - {x: 135, y: 328, z: -1, rect: {w: 170, h: 180, fill: '#b9f0b9', stroke: '#3f9f3f', stroke_width: 2}}
+  - {x: 315, y: 328, z: -1, rect: {w: 170, h: 180, fill: '#f7b6b6', stroke: '#b83a3a', stroke_width: 2}}
+  - {x: 515, y: 328, z: -1, rect: {w: 170, h: 180, fill: '#b6d4f7', stroke: '#3a6fb8', stroke_width: 2}}
+  - {x: 695, y: 328, z: -1, rect: {w: 170, h: 180, fill: '#ffcc99', stroke: '#d9822b', stroke_width: 2}}
+  - {x: -1425, y: -732, z: 3, text: 'Föderationsnetz – Routing, VLANs, DHCP & ACLs        Name: ____________________    Klasse: ________', font: {family: Arial, size: 16.0, bold: true, color: '#ffffff'}, w: 1157, h: 33}
+  - x: -623
+    y: -644
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 217
+    h: 60
+    text: |-
+      ERDE
+      Sternenflotten-Kommando
+      Erde-LAN: 21.61.0.0/27
+  - x: -623
+    y: -274
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 159
+    h: 43
+    text: |-
+      SUBRAUM-RELAIS
+      RIPv2-Backbone
+  - x: -623
+    y: 316
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 170
+    h: 43
+    text: |-
+      BORG-KUBUS
+      Borg-LAN: 7.0.9.0/28
+  - x: -1413
+    y: -274
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 286
+    h: 43
+    text: |-
+      VULKAN – Wissenschaftsakademie
+      Vulkan-LAN: 40.1.0.0/26
+  - x: 137
+    y: -274
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 249
+    h: 43
+    text: |-
+      USS ENTERPRISE – NCC-1701
+      VLAN-Block 170.1.0.0/24
+  - {x: -546, y: -448, z: 3, text: 21.61.0.20  (statisch), font: {family: Arial, size: 10.0}, w: 142, h: 24}
+  - x: -228
+    y: -448
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 147
+    h: 39
+    text: |-
+      21.61.0.10
+      DNS- + DHCP-Server
+  - x: -463
+    y: -400
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 110
+    h: 39
+    text: |-
+      Gi0/1: 21.61.0.1
+      Gi0/0: 10.0.0.1
+  - {x: -307, y: -322, z: 3, text: 10.0.0.0/30, font: {family: Arial, size: 10.0, bold: true, color: '#ffffff'}, w: 80, h: 24}
+  - {x: -375, y: -253, z: 3, text: Gi0/0 .2, font: {family: Arial, size: 9.0}, w: 55, h: 22}
+  - {x: -426, y: -74, z: 3, text: 10.0.0.4/30, font: {family: Arial, size: 9.0, bold: true}, w: 75, h: 22}
+  - {x: -434, y: -154, z: 3, text: Gi0/1 .5, font: {family: Arial, size: 9.0}, w: 55, h: 22}
+  - {x: -510, y: -86, z: 3, text: Gi0/0 .6, font: {family: Arial, size: 9.0}, w: 55, h: 22}
+  - {x: -278, y: -74, z: 3, text: 10.0.0.8/30, font: {family: Arial, size: 9.0, bold: true}, w: 75, h: 22}
+  - {x: -251, y: -154, z: 3, text: Gi0/2 .9, font: {family: Arial, size: 9.0}, w: 55, h: 22}
+  - {x: -177, y: -87, z: 3, text: Gi0/0 .10, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -428, y: 46, z: 3, text: 10.0.0.16/30, font: {family: Arial, size: 9.0, bold: true}, w: 82, h: 22}
+  - {x: -439, y: 130, z: 3, text: Gi0/0 .18, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -515, y: 61, z: 3, text: Gi0/2 .17, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -283, y: 46, z: 3, text: 10.0.0.20/30, font: {family: Arial, size: 9.0, bold: true}, w: 82, h: 22}
+  - {x: -253, y: 130, z: 3, text: Gi0/1 .22, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -177, y: 61, z: 3, text: Gi0/2 .21, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -356, y: -30, z: 3, text: 10.0.0.12/30, font: {family: Arial, size: 9.0, bold: true}, w: 82, h: 22}
+  - {x: -458, y: 4, z: 3, text: Gi0/1 .13, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -234, y: 4, z: 3, text: Gi0/1 .14, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -737, y: -33, z: 3, text: 10.0.0.24/30, font: {family: Arial, size: 10.0, bold: true, color: '#ffffff'}, w: 88, h: 24}
+  - {x: -622, y: 4, z: 3, text: Gi0/3 .25, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: 20, y: -33, z: 3, text: 10.0.0.28/30, font: {family: Arial, size: 10.0, bold: true, color: '#ffffff'}, w: 88, h: 24}
+  - {x: -66, y: 4, z: 3, text: Gi0/3 .29, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - {x: -307, y: 263, z: 3, text: 10.0.0.32/30, font: {family: Arial, size: 10.0, bold: true, color: '#ffffff'}, w: 88, h: 24}
+  - {x: -383, y: 212, z: 3, text: Gi0/2 .33, font: {family: Arial, size: 9.0}, w: 62, h: 22}
+  - x: -370
+    y: 436
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 110
+    h: 39
+    text: |-
+      Gi0/0: 10.0.0.34
+      Gi0/1: 7.0.9.1
+  - {x: -184, y: 462, z: 3, text: 7.0.9.9  (statisch), font: {family: Arial, size: 10.0}, w: 118, h: 24}
+  - x: -1047
+    y: -20
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 114
+    h: 39
+    text: |-
+      Gi0/0: 10.0.0.26
+      Gi0/1: ________
+  - {x: -1413, y: -224, z: 2, rect: {w: 347, h: 99, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1406
+    y: -217
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 333
+    h: 86
+    text: |-
+      R-VULKAN Gi0/1: höchste IP aus dem Vulkan-LAN
+      SW-VULKAN-1, -2, -3: die drei niedrigsten IPs
+      (Default-Gateway nicht vergessen!)
+    
+      -1: __________   -2: __________   -3: __________
+  - {x: -955, y: 121, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -1084, y: 59, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -955, y: 213, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -1084, y: 275, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -1171, y: 105, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: -1171, y: 229, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - x: -1102
+    y: 159
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 150
+    h: 39
+    text: |-
+      STP-Ring
+      Root: SW-VULKAN-1
+  - x: -1387
+    y: 127
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 144
+    h: 39
+    text: |-
+      DHCP
+      SW-VULKAN-2 Gi1/0
+  - x: -1387
+    y: 347
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 144
+    h: 39
+    text: |-
+      DHCP
+      SW-VULKAN-3 Gi1/0
+  - x: 140
+    y: 34
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 146
+    h: 39
+    text: |-
+      Gi0/0: 10.0.0.30
+      Gi0/1: 170.1.0.125/30
+  - {x: 277, y: 4, z: 3, text: 170.1.0.124/30, font: {family: Arial, size: 9.0, bold: true}, w: 97, h: 22}
+  - x: 520
+    y: -94
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 193
+    h: 70
+    text: |-
+      Multilayer-Switch  (ip routing)
+      Gi0/0 routed: 170.1.0.126/30
+      SVIs + DHCP-Relay
+      Root Bridge (Prio 4096)
+  - {x: 418, y: 46, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 328, y: 172, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 493, y: 8, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 643, y: 134, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 355, y: 214, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 595, y: 214, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - x: 421
+    y: 119
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 114
+    h: 39
+    text: |-
+      Trunks
+      Native VLAN 99
+  - {x: 221, y: 248, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 339, y: 244, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 614, y: 245, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 733, y: 247, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 40, h: 22}
+  - {x: 196, y: 432, z: 3, text: DHCP, font: {family: Arial, size: 10.0}, w: 49, h: 24}
+  - x: 143
+    y: 466
+    z: 3
+    font: {family: Arial, size: 9.0, bold: true}
+    w: 123
+    h: 36
+    text: |-
+      VLAN 10 – GÄSTE
+      170.1.0.0/26
+  - {x: 376, y: 432, z: 3, text: DHCP, font: {family: Arial, size: 10.0}, w: 49, h: 24}
+  - x: 323
+    y: 466
+    z: 3
+    font: {family: Arial, size: 9.0, bold: true}
+    w: 118
+    h: 36
+    text: |-
+      VLAN 20 – CREW
+      170.1.0.____/27
+  - {x: 576, y: 432, z: 3, text: DHCP, font: {family: Arial, size: 10.0}, w: 49, h: 24}
+  - x: 523
+    y: 466
+    z: 3
+    font: {family: Arial, size: 9.0, bold: true}
+    w: 158
+    h: 36
+    text: |-
+      VLAN 30 – KOMMANDO
+      170.1.0.____/28
+  - {x: 756, y: 432, z: 3, text: DHCP, font: {family: Arial, size: 10.0}, w: 49, h: 24}
+  - x: 703
+    y: 466
+    z: 3
+    font: {family: Arial, size: 9.0, bold: true}
+    w: 120
+    h: 36
+    text: |-
+      VLAN 99 – ADMIN
+      170.1.0.____/29
+  - {x: -1425, y: -652, z: 2, rect: {w: 420, h: 161, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -1418
+    y: -645
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 407
+    h: 148
+    text: |-
+      ANGABE – Föderationsnetz
+      DNS-Server für alle Netze: Memory-Alpha (21.61.0.10)
+         Einträge: starfleet-web, memory-alpha, borg-server
+      DHCP-Server Memory-Alpha:  POOL-GAESTE, POOL-CREW,
+         POOL-KOMMANDO, POOL-ADMIN, POOL-VULKAN
+         alle fix vergebenen Adressen ausschließen
+      DHCP-Relay: HAUPTCOMPUTER (alle SVIs) und R-VULKAN
+      Enable-Secret: NCC1701    Console + VTY: warp9
+      Banner: Zutritt nur für Sternenflottenpersonal!
+  - {x: 125, y: -652, z: 2, rect: {w: 506, h: 177, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 132
+    y: -645
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 493
+    h: 163
+    text: |-
+      ADRESSPLAN USS ENTERPRISE  (170.1.0.0/24, lückenlos aufteilen)
+      VLAN 10 GÄSTE:  170.1.0.0/26
+      VLAN 20 CREW:  /27, schließt an VLAN 10 an:  ____________
+      VLAN 30 KOMMANDO:  /28, schließt an VLAN 20 an:  ____________
+      VLAN 99 ADMIN:  /29, schließt an VLAN 30 an:  ____________
+    
+      HAUPTCOMPUTER-SVIs: jeweils höchste Adresse im VLAN
+         Vlan10 ________  Vlan20 ________  Vlan30 ________  Vlan99 ________
+      DECK-1 / DECK-2: niedrigste / zweitniedrigste Adresse in VLAN 99
+         DECK-1 ____________    DECK-2 ____________   (+ Default-Gateway!)
+  - {x: 955, y: -652, z: 2, rect: {w: 469, h: 316, fill: '#f8cecc', stroke: '#b85450', stroke_width: 1}}
+  - x: 962
+    y: -645
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 456
+    h: 302
+    text: |-
+      ACL-AUFTRÄGE  (Pflicht)
+    
+      1) Standard-ACL  GAESTE-STOP
+          Das Gäste-VLAN 10 darf das Admin-VLAN 99 nicht erreichen.
+          Möglichst nah am Ziel setzen (HAUPTCOMPUTER).
+    
+      2) Standard-ACL  BORG-STOP
+          Das Borg-LAN darf das Kommando-VLAN 30 nicht erreichen.
+          Alle anderen Netze dürfen weiterhin hinein.
+    
+      3) Standard-ACL  VTY-ADMIN
+          Telnet auf R-ENTERPRISE, HAUPTCOMPUTER, DECK-1, DECK-2
+          nur aus dem Admin-VLAN 99 erlauben (access-class).
+    
+      4) Extended-ACL  BORG-WEB
+          Das Borg-LAN darf ins Erde-LAN nur per Ping zum
+          Starfleet-Web (21.61.0.20), alles andere ins Erde-LAN
+          ist gesperrt. Möglichst nah an der Quelle setzen.
+          Restlicher Verkehr bleibt erlaubt.
+  - {x: 955, y: -322, z: 2, rect: {w: 440, h: 208, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 962
+    y: -315
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 389
+    h: 194
+    text: |-
+      SELBSTKONTROLLE
+      [  ]  Alle PCs: ip dhcp → Adresse aus ihrem Netz
+      [  ]  show ip route: alle Netze + Borg-LAN (R)
+      [  ]  ping starfleet-web von jedem PC (DNS)
+      [  ]  Gast_1 → Admin_1:  fehlgeschlagen
+      [  ]  Crew_1 → Admin_1:  erfolgreich
+      [  ]  Borg-Server → Kommando_1:  fehlgeschlagen
+      [  ]  Borg-Server → 21.61.0.20:  erfolgreich
+      [  ]  Borg-Server → 21.61.0.10:  fehlgeschlagen
+      [  ]  show access-lists: Treffer bei deny-Zeilen
+      [  ]  Telnet nur aus VLAN 99, z. B. vom HAUPTCOMPUTER:
+                telnet 170.1.0.x /source-interface vlan 99
+  - {x: 955, y: -101, z: 2, rect: {w: 440, h: 177, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 962
+    y: -94
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 357
+    h: 163
+    text: |-
+      HINWEISE GNS3 / IOSv
+      rot = Transfernetze (RIPv2),  dick = Trunk
+      IOSv hat keine Serial-Interfaces: die frühere Serial-
+         Leitung R-ALPHA – R-GAMMA ist jetzt Gi0/1 – Gi0/1.
+      Memory-Alpha ist ein IOSv mit Server-Symbol
+         (ip dns server, ip host, ip dhcp pool).
+      IOSvL2-Trunk: zuerst  switchport trunk encapsulation
+         dot1q,  dann  switchport mode trunk
+      HAUPTCOMPUTER Gi0/0: no switchport (routed port)
+      PCs (VPCS): ip dhcp, show ip, ping
+  - {x: -1425, y: 448, z: 2, rect: {w: 426, h: 285, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1418
+    y: 455
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 412
+    h: 271
+    text: |-
+      AUFGABEN
+      1. Grundkonfiguration aller Router und Switches
+          (Hostnamen wie in der Topologie, Passwörter + Banner
+          laut Angabe, Klartext-Passwörter verschlüsseln)
+      2. Fehlende Adressen ermitteln und eintragen
+      3. Enterprise: VLANs 10 GAESTE, 20 CREW, 30 KOMMANDO,
+          99 ADMIN, Access-Ports, Trunks mit Native VLAN 99
+      4. HAUPTCOMPUTER: ip routing, SVIs, routed Port Gi0/0
+      5. Spanning Tree (Rapid-PVST+): Root Bridge
+          HAUPTCOMPUTER bzw. SW-VULKAN-1 (Prio 4096),
+          PortFast + BPDU Guard an allen PC-Ports
+      6. RIPv2 auf allen Routern + HAUPTCOMPUTER:
+          no auto-summary, keine Updates in die LANs
+      7. Borg: statische Routen (siehe Notiz beim Borg-Kubus)
+      8. DHCP + DNS auf Memory-Alpha, DHCP-Relay
+      9. ACLs 1–4 laut ACL-Aufträgen
+      10. Selbstkontrolle durchführen
+  - {x: -635, y: 573, z: 2, rect: {w: 344, h: 115, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -628
+    y: 580
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 331
+    h: 101
+    text: |-
+      BORG-KUBUS – statisches Routing
+      R-BORG nimmt nicht an RIP teil.
+      R-BORG: Default-Route zu R-DELTA (10.0.0.33)
+      R-DELTA: statische Route ins Borg-LAN 7.0.9.0/28
+         und diese per RIPv2 weiterverteilen
+         (redistribute static)
+  - {x: -1705, y: -1012, z: -10, locked: true, image: images/c8792b0405ec5666e0d4f59a0ce87b8e.jpg, w: 3409, h: 2024}

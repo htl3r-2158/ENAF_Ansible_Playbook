@@ -2,9 +2,11 @@
 # Wird von playbooks/enaf_semaphore_setup.yml ueber die Semaphore-API angewendet (idempotent).
 # Aendern -> committen -> Template "ENAF Semaphore einrichten" starten (erst mit Vorschau, dann anwenden).
 #
-# Survey-Auswahllisten:  werte: "@topologien"   -> alle Dateien unter topologies/   (H2)
-#                        werte: "@auswertungen" -> alle Dateien unter evaluation/   (H6)
-# Neue Topologie/Bewertung committen + Setup laufen lassen = erscheint im Dropdown (kein Klicken in Semaphore).
+# Survey-Auswahllisten:  werte: "@topologien"     -> alle Dateien unter topologies/ im Repository   (H2)
+#                        werte: "@lerntopologien" -> topologies/ im Repository + Aufgaben am Server  (Unterricht)
+#                        werte: "@auswertungen"   -> evaluation/ im Repository + Aufgaben am Server  (H6)
+# Aufgaben am Server entstehen mit "Neue Aufgabe aus Musterlösung" (ohne GitHub); danach Template
+# "Auswahllisten aktualisieren" starten = erscheint im Dropdown (kein Klicken in Semaphore).
 
 projekt: ENAF
 
@@ -33,7 +35,7 @@ templates:
     beschreibung: >-
       Workflow H1/H2: PCs pruefen, Lerntopologie aufbauen und Geraete starten.
     survey:
-      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
+      - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@lerntopologien", pflicht: true}
       - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. r076-pc03 oder raum076"}
       - name: gns3topo_if_exists
         titel: Projekt existiert schon
@@ -125,8 +127,9 @@ templates:
     ansicht: Aufgaben
     playbook: playbooks/enaf_aufgabe_erfassen.yml
     beschreibung: >-
-      Topologie in GNS3 bauen und einmal loesen, dann hier starten: erzeugt Topologie-Datei und Bewertungsschema
-      (Selbsttest: Musterloesung = 100 %). Ablage am PC unter C:\ENAF\Aufgaben, Anleitung in LIESMICH.txt.
+      Topologie in GNS3 bauen und einmal loesen, dann hier starten: erzeugt Topologie und Bewertungsschema
+      (Selbsttest: Musterloesung = 100 %) und legt sie am Semaphore-Server ab - ohne GitHub. Die Musterloesung
+      steht danach in Config-Recovery als Version "musterloesung" bereit. Danach "Auswahllisten aktualisieren".
     survey:
       - {name: enaf_pcs, titel: PC mit der gelösten Topologie, pflicht: true, beschreibung: "Inventory-Name, z. B. win-client"}
       - {name: aufgabe_projekt, titel: "GNS3-Projekt (geöffnet, Geräte gestartet)", pflicht: true}
@@ -148,6 +151,16 @@ templates:
     inventory: server
     beschreibung: >-
       Prueft alle Bewertungsschemata im Repository (Format, Regex, Geraetenamen, Musterloesung = 100 %). Aendert nichts.
+
+  - name: Auswahllisten aktualisieren
+    ansicht: Aufgaben
+    playbook: playbooks/enaf_semaphore_setup.yml
+    inventory: server
+    environment: ENAF Semaphore API
+    argumente: ["--extra-vars", "enaf_semaphore_apply=true enaf_semaphore_nur_auswahllisten=true"]
+    beschreibung: >-
+      Nach "Neue Aufgabe aus Musterloesung": nimmt neue Aufgaben (Repository und Server) in die Auswahllisten von
+      Unterricht starten, Abgabe & Auswertung und H6 auf. Aendert sonst nichts an den Templates.
 
   # ------------------------------------------------------------------ Server
   - name: ENAF Semaphore einrichten

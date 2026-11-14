@@ -15,11 +15,12 @@ Eine **Aufgabe** besteht aus zwei Dateien mit gleichem Namen:
 2. Semaphore → Reiter **Aufgaben** → **Neue Aufgabe aus Musterlösung**: PC, GNS3-Projekt, Klasse, Name angeben.
    Hat die Angabe eine Katalognummer: „Parameter“ `x=5` (Wert in deiner Lösung) und „Adressteile“
    `172.31.x.,10.11.x.` – dann wird die Nummer im Schema durch `{{ x }}` ersetzt und bei Schülern automatisch erkannt.
-3. Am PC liegen unter `C:\ENAF\Aufgaben\<klasse>_<name>\` die fertigen Dateien + `LIESMICH.txt`.
-   Der Lauf hat bereits geprüft, dass das Schema deine Lösung mit **100 %** bewertet.
-4. `bewertung.yml` durchsehen (Punkte, Texte, unwichtige Checks löschen) und im GitHub-Repository hochladen
-   (*Add file → Upload files*, Zielordner laut `LIESMICH.txt`).
-5. Semaphore → **Aufgaben prüfen** (findet Tippfehler) → **ENAF Semaphore einrichten** (Aufgabe erscheint in den Auswahllisten).
+3. Ergibt das Schema deine Lösung mit **100 %**, liegt die Aufgabe danach **am Semaphore-Server** – ohne GitHub:
+   `/tmp/semaphore/enaf_aufgaben/{evaluation,topologies}/<klasse>/<name>.yml`, die Musterlösung der Router/Switches
+   als H3-Sicherung (Version `musterloesung`, für Config-Recovery). Kopie am PC unter `C:\ENAF\Aufgaben\<klasse>_<name>\`.
+4. Semaphore → **Auswahllisten aktualisieren** (Aufgabe erscheint mit „(Server)“ in den Auswahllisten).
+   Gibt es dieselbe Aufgabe auch hier im Repository, gilt die Version am Server.
+5. Optional: `bewertung.yml` durchsehen und dauerhaft ins Repository hochladen (Zielordner laut `LIESMICH.txt`).
 
 Erzeugt werden Checks für: Hostname/enable secret/Konsole/VTY/Banner/Passwort-Verschlüsselung/domain-lookup,
 alle Interface-Adressen (inkl. Subinterfaces, SVIs), Switchport-/Trunk-/Encapsulation-/Helper-/ACL-Zeilen je Interface,

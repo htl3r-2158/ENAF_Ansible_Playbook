@@ -23,19 +23,33 @@
   ansible.builtin.set_fact:
     enaf_sem_pid: "{{ (enaf_sem_projects.json | selectattr('name', 'equalto', enaf_sem_cfg.projekt) | first).id }}"
 
-- name: Topologien und Bewertungsschemata fuer die Auswahllisten finden
+- name: Topologien und Bewertungsschemata fuer die Auswahllisten finden (Repository und Server)
   ansible.builtin.find:
-    paths: "{{ enaf_semaphore_repo_root }}/{{ item }}"
+    paths: "{{ item }}"
     patterns: "*.yml"
     recurse: true
-  loop: [topologies, evaluation]
+  loop:
+    - "{{ enaf_semaphore_repo_root }}/topologies"
+    - "{{ enaf_semaphore_repo_root }}/evaluation"
+    - "{{ enaf_aufgaben_dir }}/topologies"
+    - "{{ enaf_aufgaben_dir }}/evaluation"
   register: enaf_sem_files
 
+# @topologien     nur Repository - fuer Henrys H2-Templates (die H2-Rolle liest nur topologies/ im Repository)
+# @lerntopologien Repository + Server - fuer "Unterricht starten" (gibt der H2-Rolle den passenden Ordner)
+# @auswertungen   Repository + Server - fuer die Auswertung (Server hat Vorrang)
 - name: Auswahllisten bauen
   ansible.builtin.set_fact:
     enaf_sem_enums:
       topologien: "{{ enaf_sem_files.results[0].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/topologies') }}"
-      auswertungen: "{{ enaf_sem_files.results[1].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/evaluation') }}"
+      lerntopologien: >-
+        {{ enaf_sem_files.results[0].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/topologies')
+           | enaf_sem_enum_merge(enaf_sem_files.results[2].files | default([]) | map(attribute='path')
+                                 | enaf_sem_enum(enaf_aufgaben_dir ~ '/topologies', server=true)) }}
+      auswertungen: >-
+        {{ enaf_sem_files.results[1].files | map(attribute='path') | enaf_sem_enum(enaf_semaphore_repo_root ~ '/evaluation')
+           | enaf_sem_enum_merge(enaf_sem_files.results[3].files | default([]) | map(attribute='path')
+                                 | enaf_sem_enum(enaf_aufgaben_dir ~ '/evaluation', server=true)) }}
 
 - name: Ist-Zustand lesen
   ansible.builtin.uri:
@@ -60,6 +74,7 @@
       view_prefix: "{{ enaf_semaphore_view_prefix }}"
       single_view: "{{ enaf_semaphore_single_view }}"
       repository: "{{ enaf_semaphore_repository }}"
+      nur_auswahllisten: "{{ enaf_semaphore_nur_auswahllisten | bool }}"
 
 - name: Fehlende Reiter anlegen
   ansible.builtin.uri:
@@ -72,7 +87,7 @@
     validate_certs: "{{ enaf_semaphore_validate_certs }}"
   loop: "{{ enaf_sem_cfg | enaf_sem_view_actions(enaf_sem_current, enaf_sem_options) }}"
   loop_control: {label: "{{ item.text }}"}
-  when: enaf_semaphore_apply | bool
+  when: enaf_semaphore_apply | bool and not (enaf_semaphore_nur_auswahllisten | bool)
 
 - name: Reiter neu lesen
   ansible.builtin.uri:

@@ -127,12 +127,16 @@ nächsten Klasse löschen.
      `172.31.x.,10.11.x.` – ENAF ersetzt die Nummer im Schema durch `{{ x }}` und erkennt sie später bei jedem
      Schüler automatisch.
    - Konsole in der Lösung mit Passwort geschützt? → „Übungspasswörter“ angeben.
-3. Ergebnis am PC unter `C:\ENAF\Aufgaben\<klasse>_<name>\`: `topologie.yml`, `bewertung.yml`, `loesung.json`,
-   `LIESMICH.txt`. Der Lauf hat bereits geprüft: **Das Schema bewertet deine Lösung mit 100 %.**
-4. `bewertung.yml` kurz durchsehen (Punkte, Texte), dann im GitHub-Repository hochladen
-   (*Add file → Upload files*, Ordner laut `LIESMICH.txt`).
-5. **Aufgaben prüfen** (findet Tippfehler) → **ENAF Semaphore einrichten** → *Anwenden*.
-   Die Aufgabe steht jetzt in allen Auswahllisten.
+3. Der Lauf prüft: **Das Schema bewertet deine Lösung mit 100 %.** Nur dann legt er am **Semaphore-Server** ab
+   (kein GitHub nötig, ersetzt eine frühere Erfassung mit gleichem Namen):
+   - Bewertungsschema und Topologie unter `/tmp/semaphore/enaf_aufgaben/` (dauerhaftes Volume),
+   - die Musterlösung der Router/Switches als **H3-Sicherung, Version `musterloesung`**, für jeden PC.
+   Eine Kopie liegt zusätzlich am PC unter `C:\ENAF\Aufgaben\<klasse>_<name>\` (mit `LIESMICH.txt`).
+4. **Auswahllisten aktualisieren** starten → die Aufgabe steht in „Unterricht starten“, „Abgabe & Auswertung“
+   und „H6 Auswertung“ (Kennzeichen „(Server)“).
+5. Musterlösung auf einem PC einspielen: Topologie aufbauen (Unterricht starten / H2), dann Mattias'
+   **Config-Recovery** mit Version `musterloesung`. Endgeräte (VPCS) spielt Config-Recovery nicht ein.
+6. Optional dauerhaft ins Repository (überlebt einen Server-Neuaufbau): Dateien laut `LIESMICH.txt` hochladen.
 
 Was automatisch geprüft wird: Grundkonfiguration, alle Interface-Adressen (auch Subinterfaces und SVIs),
 Switchport-/Trunk-/ACL-/Helper-Einstellungen je Interface, statische Routen, Default-Gateway, Routing-Protokolle,

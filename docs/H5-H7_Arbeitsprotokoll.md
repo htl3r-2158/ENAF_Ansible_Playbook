@@ -384,3 +384,21 @@ als `.cfg` anlegen, auswerten, alles dokumentieren (`tests/durchlauf/README.md`)
   aktualisieren“), legt nichts an und lässt manuelle Änderungen an Templates stehen.
 - **Tests:** Unit-Tests 48/48; CI erfasst im Simulator, prüft Ablage + Sicherungsformat und wertet mit dem Schema
   vom Server aus.
+
+## 14. Alle Templates des Schul-Semaphore in `enaf_projekt.yml` (14.11.2026)
+**Auftrag:** alle fehlenden Templates aus dem UCS-Semaphore (Henry, Mattias, Laurin) in die Datei eintragen.
+
+**Vorgehen:**
+1. Live-Stand über die API gelesen (nur lesend): 19 Templates, Reiter Unterricht/Auswertung/Aufgaben/H1_GNS3VM/H2_Topologie.
+2. Vergleich: 10 Templates fehlten (H1 Check, H1 v4, H1 v6, Windows Test, H2 Check Novatec, H2 NovaTech aufbauen,
+   Backup, Config-Recovery, GNS3 Discover, Update). Henrys H2-Einträge hießen anders als live
+   (`H2_Check_Topologie`/`H2_Build_Topologie`, Reiter `H2`) – ein „Anwenden“ hätte Duplikate angelegt.
+3. Einträge 1:1 wie live übernommen (Name, Playbook, Inventory, Variable Groups, Argumente, Survey inkl. Texte).
+   Henrys H2-Einträge auf die Live-Namen/-Felder gebracht (kleine Anpassung, an Henry gemeldet).
+4. Planer erweitert: `environment` darf eine Liste sein (H1-Templates nutzen windows + ENAF Secrets).
+5. Reiter-Reihenfolge so gewählt, dass die Positionen live passen (nur „Server“ ist neu).
+6. Prüfung offline gegen eine Kopie des Live-Stands: alle 13 Team-Templates „OK“ (keine Änderung), neu nur
+   „ENAF Semaphore einrichten“ und „Auswahllisten aktualisieren“, geändert nur eigene Auswahllisten/Texte.
+7. Installer: Variable Group `standard` (Template „Update“). CI prüft die neuen Reiter und Team-Templates.
+
+**Nicht gemacht:** in Semaphore selbst nichts geändert; Henrys/Mattias' Playbooks unverändert.

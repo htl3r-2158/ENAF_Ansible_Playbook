@@ -104,6 +104,10 @@ def enaf_sem_plan(config, current, enums, options):
         view_title = vprefix + t['ansicht'] if t.get('ansicht') else None
         if options.get('single_view'):
             view_title = options['single_view']
+        # environment: Name oder Liste von Namen (z. B. [windows, ENAF Secrets]); die erste ist die Haupt-Gruppe
+        envs = t.get('environment', std.get('environment'))
+        envs = envs if isinstance(envs, list) else [envs]
+        env_ids = [ref('Variable Group', env, e, name) for e in envs]
         desired = {
             'name': name,
             'playbook': t['playbook'],
@@ -111,11 +115,13 @@ def enaf_sem_plan(config, current, enums, options):
             'view_id': views[view_title]['id'] if view_title in views else None,
             'inventory_id': ref('Inventory', inv, t.get('inventory', std.get('inventory')), name),
             'repository_id': ref('Repository', repo, options.get('repository') or t.get('repository', std.get('repository')), name),
-            'environment_id': ref('Variable Group', env, t.get('environment', std.get('environment')), name),
+            'environment_id': env_ids[0],
             'arguments': json.dumps(t.get('argumente', []) or []),
             'survey_vars': _survey(t.get('survey'), enums, errors, name),
             'app': 'ansible',
         }
+        if len(envs) > 1:
+            desired['environment_ids'] = env_ids
         if view_title and view_title not in views and not options.get('views_pending'):
             errors.append('%s: Reiter "%s" fehlt' % (name, view_title))
         cur = tpls.get(name)
@@ -134,6 +140,8 @@ def enaf_sem_plan(config, current, enums, options):
                 a = json.dumps(json.loads(a or '[]'))
             if (a or None) != (b or None):
                 changes.append(k)
+        if 'environment_ids' in desired and sorted(cur.get('environment_ids') or []) != sorted(env_ids):
+            changes.append('environment_ids')
         if changes:
             body = dict(cur)
             body.update(desired)

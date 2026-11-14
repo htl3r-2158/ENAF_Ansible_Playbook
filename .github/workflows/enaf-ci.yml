@@ -140,8 +140,9 @@ jobs:
           P=$(curl -fsS -b "$RUNNER_TEMP/c" "$A/projects" | jq '.[] | select(.name=="ENAF") | .id')
           curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/views" | jq -r '.[].title' | tee "$RUNNER_TEMP/views"
           curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" | jq -r '.[].name' | sort | tee "$RUNNER_TEMP/tpl"
-          for v in Unterricht Auswertung Konfigurationen Einrichtung Server; do grep -qx "$v" "$RUNNER_TEMP/views"; done
-          for t in "Unterricht starten" "Abgabe & Auswertung" "H6 Auswertung" "H6 Selbstkontrolle (ohne Punkte)" "ENAF Semaphore einrichten"; do
+          for v in Unterricht Auswertung Aufgaben Server H1_GNS3VM H2_Topologie; do grep -qx "$v" "$RUNNER_TEMP/views"; done
+          for t in "Unterricht starten" "Abgabe & Auswertung" "H6 Auswertung" "H6 Selbstkontrolle (ohne Punkte)" "ENAF Semaphore einrichten" \
+                   "H1 v4" "H2_Build_Topology" "Backup" "Config-Recovery" "Update"; do
             grep -qx "$t" "$RUNNER_TEMP/tpl"
           done
           curl -fsS -b "$RUNNER_TEMP/c" "$A/project/$P/templates" \

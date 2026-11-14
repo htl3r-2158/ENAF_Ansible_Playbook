@@ -6,6 +6,12 @@ Ein Release entsteht durch einen Tag `vX.Y.Z` auf `main` (Workflow `.github/work
 
 ## [0.1.0] - unveröffentlicht
 
+### Neu (alle Templates als Code)
+- `semaphore/enaf_projekt.yml` enthält alle 21 Templates des Projekts (Henry H1/H2, Mattias H3/H4, Laurin H5–H7)
+  wie im Schul-Semaphore; Reiter wie live (`H1_GNS3VM`, `H2_Topologie`). Templates können mehrere Variable Groups
+  haben (`environment: [windows, ENAF Secrets]`). Installer legt zusätzlich die Variable Group `standard` an.
+  Entfällt: `bestehende_templates` und die nie angelegten Reiter Konfigurationen/Einrichtung.
+
 ### Neu (Aufgaben ohne GitHub)
 - „Neue Aufgabe aus Musterlösung“ legt Bewertungsschema und Topologie am Semaphore-Server ab
   (`/tmp/semaphore/enaf_aufgaben`) und die Musterlösung der Router/Switches als H3-Sicherung (Version

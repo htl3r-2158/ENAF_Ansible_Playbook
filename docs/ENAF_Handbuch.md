@@ -79,10 +79,11 @@ Nach der Anmeldung im Projekt **ENAF** gibt es diese Reiter:
 |---|---|---|
 | **Unterricht** | Unterricht starten · Abgabe & Auswertung | der normale Stundenablauf |
 | **Auswertung** | H6 Auswertung · H6 Selbstkontrolle (ohne Punkte) | Auswertung einzeln starten |
-| **Aufgaben** | Neue Aufgabe aus Musterlösung · Aufgaben prüfen | eigene Aufgaben erstellen |
-| **Konfigurationen** | Backup · Config-Recovery · GNS3 Discover | Konfigurationen sichern/einspielen (H3/H4) |
-| **Einrichtung** | H1/H2-Templates · Windows Test | PCs vorbereiten |
-| **Server** | ENAF Semaphore einrichten · Update | Verwaltung |
+| **Aufgaben** | Neue Aufgabe aus Musterlösung · Aufgaben prüfen · Auswahllisten aktualisieren | eigene Aufgaben erstellen |
+| **Server** | ENAF Semaphore einrichten | Verwaltung |
+| **H1_GNS3VM** | – (H1-Templates stehen unter *All*) | PCs / GNS3 VM vorbereiten (Henry) |
+| **H2_Topologie** | H2_Check_Topology · H2_Build_Topology · H2_Delete_Topologie | Lerntopologien (Henry) |
+| *All* | zusätzlich: H1 Check · H1 v4 · H1 v6 · Windows Test · H2 Check Novatec · H2 NovaTech aufbauen · Backup · Config-Recovery · GNS3 Discover · Update | Templates ohne eigenen Reiter |
 
 Ein Template startet man mit ▶ (*Run*). Es erscheint ein Formular mit Auswahllisten (z. B. „Lerntopologie“).
 Der Verlauf jedes Laufs (Log) bleibt unter *History* abrufbar.
@@ -222,8 +223,10 @@ Kabel an den richtigen Ports stecken („falscher Port“, „Kabel fehlt“).
 
 ### 6.3 Semaphore als Code
 `semaphore/enaf_projekt.yml` beschreibt Reiter, Templates und Formularfelder. Template **ENAF Semaphore einrichten**:
-erst *Nur Vorschau* (zeigt NEU / GEÄNDERT / OK), dann *Anwenden*. Bestehende Templates des Teams werden nur mit
-`enaf_semaphore_assign_existing=true` einem Reiter zugeordnet. Auf einer bestehenden Installation braucht das
+erst *Nur Vorschau* (zeigt NEU / GEÄNDERT / OK), dann *Anwenden*. Die Datei enthält **alle** Templates des Teams
+(Henry H1/H2, Mattias H3/H4, Laurin H5–H7) genau so wie im Schul-Semaphore – eine Neuinstallation hat damit dasselbe
+Projekt. Wer ein Template in der Oberfläche ändert, trägt die Änderung auch dort ein, sonst setzt *Anwenden* sie
+zurück (die Vorschau zeigt das als GEÄNDERT). Auf einer bestehenden Installation braucht das
 Template einmalig ein API-Token als Secret `semaphore_api_token` (Benutzer-Menü → API Tokens).
 
 ### 6.4 Updates, Sicherung

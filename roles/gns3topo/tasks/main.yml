@@ -49,7 +49,8 @@
   ansible.builtin.set_fact:
     gns3topo_plan_data: >-
       {{ (gns3topo_src | combine({'name': gns3topo_project_name}) if gns3topo_project_name | length > 0 else gns3topo_src)
-         | gns3topo_plan(gns3topo_templates, design=(gns3topo_design | bool)) }}
+         | gns3topo_plan(gns3topo_templates, design=(gns3topo_design | bool),
+                        image_dir=(gns3topo_dir ~ '/' ~ (topologie | dirname))) }}
   tags: [plan]
 
 - name: Bauplan

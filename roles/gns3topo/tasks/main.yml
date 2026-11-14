@@ -45,17 +45,32 @@
     gns3topo_src: "{{ lookup('ansible.builtin.file', gns3topo_dir ~ '/' ~ topologie ~ '.yml') | from_yaml }}"
   tags: [plan]
 
+- name: Image-Satz waehlen
+  ansible.builtin.assert:
+    that: (gns3topo_images | default('', true)) == '' or gns3topo_images in gns3topo_template_sets
+    fail_msg: >-
+      Image-Satz '{{ gns3topo_images }}' unbekannt. Verfuegbar: {{ gns3topo_template_sets.keys() | list | join(', ') }}
+    quiet: true
+  tags: [plan]
+
+- name: Templates fuer den Image-Satz
+  ansible.builtin.set_fact:
+    gns3topo_templates_used: >-
+      {{ gns3topo_templates | combine(gns3topo_template_sets[gns3topo_images])
+         if (gns3topo_images | default('', true)) != '' else gns3topo_templates }}
+  tags: [plan]
+
 - name: Bauplan erstellen und pruefen
   ansible.builtin.set_fact:
     gns3topo_plan_data: >-
       {{ (gns3topo_src | combine({'name': gns3topo_project_name}) if gns3topo_project_name | length > 0 else gns3topo_src)
-         | gns3topo_plan(gns3topo_templates, design=(gns3topo_design | bool),
+         | gns3topo_plan(gns3topo_templates_used, design=(gns3topo_design | bool),
                         image_dir=(gns3topo_dir ~ '/' ~ (topologie | dirname))) }}
   tags: [plan]
 
 - name: Bauplan
   ansible.builtin.debug:
-    msg: "{{ [gns3topo_plan_data.summary] + (gns3topo_plan_data.warnings | map('regex_replace', '^', 'WARNUNG: ') | list) }}"
+    msg: "{{ [gns3topo_plan_data.summary, 'Images: ' ~ (gns3topo_images | default('', true) or 'Standard') ~ ' (IOSv: ' ~ gns3topo_templates_used.iosv | default('-') ~ ', IOSvL2: ' ~ gns3topo_templates_used.iosvl2 | default('-') ~ ')'] + (gns3topo_plan_data.warnings | map('regex_replace', '^', 'WARNUNG: ') | list) }}"
   tags: [plan]
 
 - name: Topologie-Datei muss fehlerfrei sein

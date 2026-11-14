@@ -66,6 +66,12 @@ templates:
     survey:
       - {name: topologie, titel: Lerntopologie, typ: enum, werte: "@topologien", pflicht: true}
       - {name: enaf_pcs, titel: "Nur diese PCs (leer = alle)", beschreibung: "z. B. win-client oder raum076"}
+      - name: gns3topo_images
+        titel: Images
+        typ: enum
+        werte: [{name: "UCS (Windows-VM, GNS3 VM am Blade)", value: ucs},
+                {name: "Labor (Lab-PCs, Echtgeräte)", value: labor}]
+        standard: ucs
 
   - name: H2_Build_Topologie
     ansicht: H2
@@ -83,6 +89,12 @@ templates:
                 {name: "Neue Version anlegen (Name_2.0, _3.0 ...)", value: version},
                 {name: "unverändert lassen", value: skip}]
         standard: fail
+      - name: gns3topo_images
+        titel: Images
+        typ: enum
+        werte: [{name: "UCS (Windows-VM, GNS3 VM am Blade)", value: ucs},
+                {name: "Labor (Lab-PCs, Echtgeräte)", value: labor}]
+        standard: ucs
 
   - name: H2_Delete_Topologie
     ansicht: H2

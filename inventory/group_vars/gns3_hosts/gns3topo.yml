@@ -10,5 +10,18 @@ gns3topo_templates:
   cloud: "Cloud"
   nat: "NAT"
 
+# Image-Satz (Semaphore-Survey "Images"): ueberschreibt die Router-/Switch-Templates oben.
+#   ucs   = Windows-VM im UCS mit GNS3 VM am Blade
+#   labor = Lab-PCs (Echtgeraete) im Labor
+# Leer = die Templates oben unveraendert verwenden.
+gns3topo_images: ""
+gns3topo_template_sets:
+  ucs:
+    iosv: "Cisco IOSv 15.9(3)M4"
+    iosvl2: "Cisco IOSvL2 15.2(6.0.81)E"
+  labor:
+    iosv: "Cisco IOSv 15.9(3)M6"
+    iosvl2: "Cisco IOSvL2 15.2(20170321:233949)"
+
 # gns3topo_if_exists: skip       # skip | replace | fail | version  (Projekt gibt es am Client schon)
 # gns3topo_design: true          # false = nur Geraete + Verbindungen

@@ -97,6 +97,7 @@ templates:
       - {name: topologie, titel: Lerntopologie, typ: enum, werte: &h2_topologien [
           {name: "Klasse 1 – NovaTech", value: klasse1/plf_vorbereitung_novatech},
           {name: "Klasse 1 – Statisches/Default Routing Berlin/Paris", value: klasse1/statisches_default_routing_berlin_paris},
+          {name: "Klasse 2 – PLF Vorbereitung Skigebiet Schneekogel", value: klasse2/plf_vorbereitung_skigebiet_schneekogel},
           {name: "Klasse 3 – Föderationsnetz Star Trek", value: klasse3/foederationsnetz_startrek},
           {name: "Klasse 3 – Wiederholung Linz/Graz/Salzburg", value: klasse3/wiederholung_linz_graz_salzburg},
           {name: "Klasse 3 – Übungsblatt 01 VLAN/RoaS/EtherChannel", value: klasse3/uebungsblatt_01_vlan_roas_etherchannel}], pflicht: true}

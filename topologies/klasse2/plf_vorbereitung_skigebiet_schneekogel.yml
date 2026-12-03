@@ -1,0 +1,538 @@
+# ENAF Ziel-H2 - Lerntopologie (erzeugt mit tools/gns3_to_yaml.py, darf von Hand bearbeitet werden)
+# type -> GNS3-Template: siehe gns3topo_templates in inventory/group_vars/gns3_hosts/gns3topo.yml
+# Ports: Interface-Name wie in GNS3 (Gi0/1, Ethernet0) oder '@Adapter/Port' (z.B. '@1/0')
+name: PLF_Vorbereitung_Skigebiet_Schneekogel
+klasse: 2
+beschreibung: PLF Vorbereitung Skigebiet Schneekogel
+quelle: PLF_Vorbereitung_Skigebiet_Schneekogel.gns3 (GNS3 2.2.54)
+project:
+  scene_width: 4000
+  scene_height: 2000
+  grid_size: 75
+  drawing_grid_size: 25
+  zoom: 28
+  show_grid: false
+  show_interface_labels: false
+  show_layers: false
+  snap_to_grid: false
+compute: vm
+node_label_style: 'font-family: Arial;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;'
+
+# --- Geraete: Position (x/y) wie in GNS3; symbol/label/z sind Design ---
+nodes:
+  - {name: Internet-Server, type: vpcs, x: -300, y: -885, symbol: ':/symbols/classic/server.svg', label: {x: -25, y: 72}}
+  - {name: LIFT-STEUERUNG, type: vpcs, x: 380, y: -880, symbol: ':/symbols/classic/computer.svg', label: {x: -27, y: 61}}
+  - {name: ISP, type: iosv, x: -560, y: -875, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 21, y: -24}}
+  - {name: R-MITTE, type: iosv, x: 120, y: -875, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 5, y: -24}}
+  - {name: R-TAL, type: iosv, x: -560, y: -610, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: -50, y: 18}}
+  - {name: R-BERG, type: iosv, x: 500, y: -560, symbol: ':/symbols/classic/iosv_virl.svg', label: {x: 5, y: -24}}
+  - {name: SRV-DHCP, type: iosv, x: -900, y: -415, symbol: ':/symbols/classic/server.svg', label: {x: -11, y: 72}}
+  - {name: SW-TAL-1, type: iosvl2, x: -552, y: -400, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 55, y: -14}}
+  - {name: SW-BERG, type: iosvl2, x: 508, y: -330, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -77, y: 12}}
+  - {name: SW-TAL-2, type: iosvl2, x: -850, y: -170, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: -75, y: 12}}
+  - {name: SW-TAL-3, type: iosvl2, x: -300, y: -170, symbol: ':/symbols/classic/iosv_l2_virl.svg', label: {x: 55, y: 12}}
+  - {name: PC-RESTAURANT, type: vpcs, x: 330, y: -120, symbol: ':/symbols/classic/computer.svg', label: {x: -27, y: 61}}
+  - {name: GAST-1, type: vpcs, x: 680, y: -120, symbol: ':/symbols/classic/computer.svg', label: {x: 7, y: 61}}
+  - {name: PC-KASSA-1, type: vpcs, x: -1060, y: -20, symbol: ':/symbols/classic/computer.svg', label: {x: -10, y: 61}}
+  - {name: PC-BUERO-1, type: vpcs, x: -800, y: -20, symbol: ':/symbols/classic/computer.svg', label: {x: -11, y: 61}}
+  - {name: PC-KASSA-2, type: vpcs, x: -500, y: -20, symbol: ':/symbols/classic/computer.svg', label: {x: -10, y: 61}}
+  - {name: PC-BUERO-2, type: vpcs, x: -250, y: -20, symbol: ':/symbols/classic/computer.svg', label: {x: -11, y: 61}}
+
+# --- Verbindungen: a/b = [Geraet, Port]; style ist Design (type: solid|dash|dot|dashdot) ---
+links:
+  - {a: [ISP, Gi0/0], b: [R-TAL, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [ISP, Gi0/1], b: [Internet-Server, Ethernet0]}
+  - {a: [R-TAL, Gi0/2], b: [R-MITTE, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-TAL, Gi0/3], b: [R-BERG, Gi0/1], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-MITTE, Gi0/2], b: [R-BERG, Gi0/2], style: {color: '#cc0000', width: 3, type: solid}}
+  - {a: [R-MITTE, Gi0/0], b: [LIFT-STEUERUNG, Ethernet0]}
+  - {a: [R-TAL, Gi0/0], b: [SW-TAL-1, Gi0/0], style: {width: 3, type: solid}}
+  - {a: [SW-TAL-1, Gi0/1], b: [SW-TAL-2, Gi0/1], style: {width: 3, type: solid}}
+  - {a: [SW-TAL-1, Gi0/2], b: [SW-TAL-3, Gi0/1], style: {width: 3, type: solid}}
+  - {a: [SW-TAL-2, Gi0/2], b: [SW-TAL-3, Gi0/2], style: {width: 3, type: solid}}
+  - {a: [SW-TAL-1, Gi1/0], b: [SRV-DHCP, Gi0/0]}
+  - {a: [SW-TAL-2, Gi1/0], b: [PC-KASSA-1, Ethernet0]}
+  - {a: [SW-TAL-2, Gi1/1], b: [PC-BUERO-1, Ethernet0]}
+  - {a: [SW-TAL-3, Gi1/0], b: [PC-KASSA-2, Ethernet0]}
+  - {a: [SW-TAL-3, Gi1/1], b: [PC-BUERO-2, Ethernet0]}
+  - {a: [R-BERG, Gi0/0], b: [SW-BERG, Gi0/0], style: {width: 3, type: solid}}
+  - {a: [SW-BERG, Gi1/0], b: [PC-RESTAURANT, Ethernet0]}
+  - {a: [SW-BERG, Gi1/1], b: [GAST-1, Ethernet0]}
+
+# --- Texte und Formen (Design). text: Mehrzeilig mit |, rect/ellipse/line: Groesse w/h ---
+drawings:
+  - {x: -830, y: -985, z: -1, rect: {w: 650, h: 260, fill: '#e1d5e7', stroke: '#9673a6', stroke_width: 2}}
+  - {x: -90, y: -985, z: -1, rect: {w: 600, h: 260, fill: '#ffe6cc', stroke: '#d79b00', stroke_width: 2}}
+  - {x: -1190, y: -690, z: -1, rect: {w: 1080, h: 840, fill: '#d5e8d4', stroke: '#82b366', stroke_width: 2}}
+  - {x: -60, y: -690, z: -1, rect: {w: 900, h: 840, fill: '#dae8fc', stroke: '#6c8ebf', stroke_width: 2}}
+  - {x: -818, y: -977, z: 3, text: PROVIDER / INTERNET, font: {family: Arial, size: 13.0, bold: true}, w: 206, h: 28}
+  - x: -78
+    y: -977
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 172
+    h: 42
+    text: |-
+      MITTELSTATION
+      LIFT-LAN 46.20.18.0/28
+  - x: -1178
+    y: -682
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 244
+    h: 42
+    text: |-
+      Standort TALSTATION
+      46.20.16.0/24  (siehe Adressplan)
+  - x: -48
+    y: -682
+    z: 3
+    font: {family: Arial, size: 11.0, bold: true}
+    w: 361
+    h: 76
+    text: |-
+      Standort BERGSTATION  (vorkonfiguriert)
+      VLAN 60 RESTAURANT:  46.20.17.0/27
+      VLAN 70 GAESTE:  46.20.17.128/25
+      VLAN 99 MANAGEMENT:  46.20.17.32/29  (Native)
+  - {x: -1760, y: -1060, z: 3, text: 'PLF-Vorbereitung 2. Klasse – Skigebiet Schneekogel  (VLAN, Trunk, RoaS, DHCP + Relay, PVST, RIPv2, Fehlersuche)          Name: ____________________    Klasse: ________    Datum: ________', font: {family: Arial, size: 15.0, bold: true}, w: 1887, h: 31}
+  - {x: -1760, y: -985, z: 2, rect: {w: 431, h: 246, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -1753
+    y: -978
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 421
+    h: 238
+    text: |-
+      PLF-VORBEREITUNG  (Dauer: 100 Minuten)
+      Angabe zuerst ganz lesen, regelmäßig speichern.
+    
+      AUSGANGSSITUATION
+      Die Schneekogel-Bergbahnen vernetzen ihre drei Stationen.
+      Talstation: Kassa und Büro in eigenen VLANs, DHCP-Server im
+      Server-VLAN, drei Switches mit redundanten Leitungen.
+      Mittelstation: nur die Liftsteuerung (statische IP).
+      Bergstation: Restaurant und Gäste in eigenen VLANs. R-BERG und
+      SW-BERG hat ein Kollege schon konfiguriert – nicht fehlerfrei.
+      Die Router tauschen ihre Routen mit RIPv2 aus, ins Internet
+      geht es über den Provider an der Talstation.
+    
+      Passwörter:  enable secret Gondel1,  Console + VTY Piste4
+      Banner MOTD:  Zutritt nur fuer Liftpersonal!
+  - {x: -1760, y: -725, z: 2, rect: {w: 490, h: 246, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1753
+    y: -718
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 480
+    h: 238
+    text: |-
+      ADRESSPLAN TALSTATION   (46.20.16.0/24 lückenlos aufteilen)
+      VLAN 10 KASSA:  46.20.16.0/26
+      VLAN 20 BUERO:  /27, schließt an VLAN 10 an:  ________________
+      VLAN 99 MANAGEMENT:  /28, schließt an VLAN 20 an:  ________________
+      VLAN 50 SERVER:  /29, schließt an VLAN 99 an:  ________________
+    
+      R-TAL-Subinterfaces: jeweils höchste Adresse im VLAN
+         Gi0/0.10  ______________     Gi0/0.20  ______________
+         Gi0/0.99  ______________     Gi0/0.50  ______________
+      SRV-DHCP: niedrigste Adresse in VLAN 50:  ______________
+      SW-TAL-1/2/3: die drei niedrigsten Adressen in VLAN 99
+         -1  ____________    -2  ____________    -3  ____________
+    
+      LIFT-LAN 46.20.18.0/28:  R-MITTE Gi0/0 = höchste Adresse,
+         LIFT-STEUERUNG = niedrigste Adresse  (Lücken bei den Geräten)
+  - {x: -1760, y: -465, z: 2, rect: {w: 425, h: 768, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1753
+    y: -458
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 415
+    h: 760
+    text: |-
+      AUFGABEN   (nach jedem Teil: running- → startup-config)
+      Zuerst: alle Geräte starten, Startkonfiguration.txt in
+      R-BERG und SW-BERG einfügen.
+    
+      Teil 1 – Grundkonfiguration aller Router + Switches  (10 P.)
+         Hostnamen laut Topologie,  no ip domain-lookup
+         enable secret,  Console + alle VTY mit Login
+         Klartext-Passwörter verschlüsseln,  Banner MOTD
+    
+      Teil 2 – Adressen ermitteln  (10 P.)
+         Adressplan oben und alle Lücken ____ ausfüllen
+    
+      Teil 3 – VLANs und Trunks Talstation  (15 P.)
+         VLANs 10 KASSA, 20 BUERO, 50 SERVER, 99 MANAGEMENT
+         Access-Ports laut Porttabelle
+         Switch–Switch und SW-TAL-1–R-TAL: Trunk, Native 99
+         auf den Trunks nur VLAN 10, 20, 50, 99 erlauben
+         Trunk zu R-TAL: kein DTP aushandeln
+         je Switch: SVI VLAN 99 + Default-Gateway
+    
+      Teil 4 – PVST  (10 P.)
+         Spanning-Tree-Modus PVST (Standard) prüfen
+         SW-TAL-1 = Root für VLAN 10 + 99  (Priorität 4096)
+         SW-TAL-2 = Root für VLAN 20 + 50  (Priorität 4096)
+         der jeweils andere = Backup-Root  (Priorität 8192)
+         PortFast + BPDU Guard an allen PC- und Server-Ports
+         Kasten PVST ausfüllen
+    
+      Teil 5 – Router-on-a-Stick und DHCP  (20 P.)
+         R-TAL Gi0/0: .10, .20, .50, .99  (VLAN 99 = native)
+         SRV-DHCP: IP-Adresse + Default-Route
+         Pools POOL-KASSA, POOL-BUERO, POOL-RESTAURANT,
+            POOL-GAESTE  (Netze der Bergstation: siehe Topologie)
+         pro Pool die ersten 10 Adressen + Gateway ausschließen
+         R-TAL: ip helper-address für VLAN 10 und 20
+         PCs auf DHCP,  LIFT-STEUERUNG statisch
+    
+      Teil 6 – RIPv2 und Internetzugang  (15 P.)
+         ISP: Interfaces + statische Summenroute 46.20.16.0/22
+            ins Firmennetz (Next-Hop R-TAL)
+         RIPv2 auf R-TAL und R-MITTE,  no auto-summary
+         keine RIP-Updates in die LANs (passive-interface)
+         R-TAL: Default-Route zum ISP, per RIP verteilen
+         88.116.5.0/30 nicht per RIP verteilen
+    
+      Teil 7 – Fehlersuche Bergstation  (15 P.)
+         siehe Kasten FEHLERSUCHE, Fehlerprotokoll ausfüllen
+    
+      End-to-End-Konnektivität  (5 P.)
+  - {x: 900, y: -985, z: 2, rect: {w: 407, h: 154, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: 907
+    y: -978
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 397
+    h: 146
+    text: |-
+      FEHLERSUCHE BERGSTATION   (Teil 7, Pflicht)
+      Erst bearbeiten, wenn Teil 5 und 6 fertig sind!
+      R-BERG und SW-BERG kommen aus der Startkonfiguration.txt.
+      Die Mitarbeiter der Bergstation melden:
+         • PC-RESTAURANT bekommt keine IP-Adresse.
+         • GAST-1 bekommt keine IP-Adresse.
+         • SW-BERG (46.20.17.33) antwortet nicht auf Ping.
+      Es sind genau 3 Fehler eingebaut. Finde sie mit show-Befehlen
+      (nicht in der .txt nachlesen!) und behebe sie.
+  - {x: 900, y: -821, z: 2, rect: {w: 434, h: 84, fill: '#ffffff', stroke: '#b85450', stroke_width: 1}}
+  - x: 907
+    y: -814
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 424
+    h: 76
+    text: |-
+      FEHLERPROTOKOLL
+      Nr Gerät    gefunden mit (Befehl)   Fehler / Lösung
+      1  _______  ______________________  ____________________
+      2  _______  ______________________  ____________________
+      3  _______  ______________________  ____________________
+  - {x: 900, y: -723, z: 2, rect: {w: 401, h: 200, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 907
+    y: -716
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 391
+    h: 192
+    text: |-
+      SELBSTKONTROLLE
+      [  ]  show vlan brief,  show interfaces trunk  (Talstation)
+      [  ]  show spanning-tree vlan 10 / 20:  Root wie verlangt?
+      [  ]  show spanning-tree summary:  PortFast + BPDU Guard
+      [  ]  PCs: ip dhcp → Adresse aus ihrem VLAN-Netz
+      [  ]  show ip dhcp binding  (SRV-DHCP):  6 Einträge
+      [  ]  show ip route  (R-MITTE, R-BERG):  alle 46er-Netze mit R,
+               Default-Route  R*  0.0.0.0/0
+      [  ]  show ip protocols:  passive Interfaces richtig
+      [  ]  Ping LIFT-STEUERUNG → alle PCs und Switch-SVIs
+      [  ]  Ping jeder PC → Internet-Server 145.12.0.80
+      [  ]  Fehlerprotokoll: 3 Fehler gefunden und behoben
+  - {x: 900, y: -509, z: 2, rect: {w: 387, h: 200, fill: '#eeeeee', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: 907
+    y: -502
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 377
+    h: 192
+    text: |-
+      HINWEISE GNS3 / IOSv
+      rot = Transfernetze + Provider,  dick = Trunk,  dünn = Access
+      IOSv hat keine Serial-Interfaces, alle Links sind Gi.
+      SRV-DHCP ist ein IOSv mit Server-Symbol (ip dhcp pool …)
+      IOSvL2-Trunk: zuerst  switchport trunk encapsulation dot1q,
+         dann  switchport mode trunk
+      Neue Router-Interfaces sind shutdown → no shutdown!
+      passive-interface gilt pro Subinterface (Gi0/0.10 …)
+      Startkonfiguration.txt: nur für R-BERG und SW-BERG
+      VPCS:  ip dhcp,  show ip,  ip <IP>/<Präfix> <Gateway>,
+         save,  ping <Ziel>
+      Portnamen einblenden: View > Show interface labels
+  - {x: -1190, y: 180, z: 2, rect: {w: 441, h: 288, fill: '#ffffff', stroke: '#7f7f7f', stroke_width: 1}}
+  - x: -1183
+    y: 187
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 431
+    h: 280
+    text: |-
+      PORT- UND VERBINDUNGSTABELLE (GNS3)
+      Gerät     Port   Gegenstelle      Modus / Netz
+      R-TAL     Gi0/0  SW-TAL-1 Gi0/0   Trunk (RoaS)
+      R-TAL     Gi0/1  ISP Gi0/0        88.116.5.0/30
+      R-TAL     Gi0/2  R-MITTE Gi0/1    T1 46.20.19.0/30
+      R-TAL     Gi0/3  R-BERG Gi0/1     T2 46.20.19.4/30
+      R-MITTE   Gi0/2  R-BERG Gi0/2     T3 46.20.19.8/30
+      R-MITTE   Gi0/0  LIFT-STEUERUNG   LIFT-LAN
+      ISP       Gi0/1  Internet-Server  145.12.0.0/24
+      SW-TAL-1  Gi0/1  SW-TAL-2 Gi0/1   Trunk
+      SW-TAL-1  Gi0/2  SW-TAL-3 Gi0/1   Trunk
+      SW-TAL-2  Gi0/2  SW-TAL-3 Gi0/2   Trunk
+      SW-TAL-1  Gi1/0  SRV-DHCP Gi0/0   Access 50
+      SW-TAL-2  Gi1/0  PC-KASSA-1       Access 10
+      SW-TAL-2  Gi1/1  PC-BUERO-1       Access 20
+      SW-TAL-3  Gi1/0  PC-KASSA-2       Access 10
+      SW-TAL-3  Gi1/1  PC-BUERO-2       Access 20
+      R-BERG    Gi0/0  SW-BERG Gi0/0    Trunk (vorkonfiguriert)
+      SW-BERG   Gi1/0  PC-RESTAURANT    Access 60
+      SW-BERG   Gi1/1  GAST-1           Access 70
+  - {x: -729, y: 180, z: 2, rect: {w: 397, h: 139, fill: '#ffffff', stroke: '#b85450', stroke_width: 1}}
+  - x: -722
+    y: 187
+    z: 3
+    font: {family: Courier New, size: 9.0}
+    w: 387
+    h: 131
+    text: |-
+      PVST – TALSTATION   (zuerst überlegen, dann prüfen)
+      alle Links 1 Gbit/s  →  Pfadkosten 4
+    
+      VLAN  Root Bridge  Backup-Root  blockierter Port
+      10    SW-TAL-1     SW-TAL-2     ________  Gi____
+      20    SW-TAL-2     SW-TAL-1     ________  Gi____
+    
+      Prüfen:  show spanning-tree vlan 10  bzw.  vlan 20
+      (blockierter Port: Rolle Altn, Status BLK)
+  - {x: -729, y: 333, z: 2, rect: {w: 362, h: 47, fill: '#fff2cc', stroke: '#d6b656', stroke_width: 1}}
+  - x: -722
+    y: 340
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 352
+    h: 39
+    text: |-
+      Ziel: Jedes Endgerät erreicht jedes andere Endgerät,
+      alle Switch-SVIs und den Internet-Server.
+  - x: -815
+    y: -935
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 194
+    h: 70
+    text: |-
+      ISP  (Provider)
+      Gi0/0:  88.116.5.1/30
+      Gi0/1:  145.12.0.1/24
+      nur Interfaces + Summenroute
+  - x: -335
+    y: -784
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 101
+    h: 54
+    text: |-
+      Internet-Server
+      145.12.0.80/24
+      GW 145.12.0.1
+  - {x: -505, y: -722, z: 3, text: 88.116.5.0/30, font: {family: Arial, size: 9.0, bold: true}, w: 83, h: 22}
+  - x: -80
+    y: -928
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 189
+    h: 70
+    text: |-
+      R-MITTE
+      Gi0/0:  ____________  (LIFT)
+      Gi0/1:  46.20.19.2/30  (T1)
+      Gi0/2:  46.20.19.9/30  (T3)
+  - x: 330
+    y: -790
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 181
+    h: 39
+    text: |-
+      statisch:  ______________
+      Gateway:  ______________
+  - x: -855
+    y: -650
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 219
+    h: 100
+    text: |-
+      R-TAL
+      Gi0/0:  Trunk zu SW-TAL-1 (RoaS)
+      Gi0/1:  88.116.5.2/30  (ISP)
+      Gi0/2:  46.20.19.1/30  (T1)
+      Gi0/3:  46.20.19.5/30  (T2)
+      Subinterfaces: siehe Adressplan
+  - {x: -490, y: -525, z: 3, text: 'Trunk (RoaS),  kein DTP', font: {family: Arial, size: 10.0, bold: true}, w: 164, h: 24}
+  - x: -990
+    y: -314
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 182
+    h: 54
+    text: |-
+      VLAN 50  |  SW-TAL-1 Gi1/0
+      IP:  ______________
+      GW:  ______________
+  - x: -410
+    y: -445
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 168
+    h: 54
+    text: |-
+      SW-TAL-1
+      SVI 99:  ______________
+      Root VLAN 10 + 99
+  - x: -1120
+    y: -250
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 168
+    h: 54
+    text: |-
+      SW-TAL-2
+      SVI 99:  ______________
+      Root VLAN 20 + 50
+  - x: -255
+    y: -250
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 145
+    h: 39
+    text: |-
+      SW-TAL-3
+      SVI 99:  ___________
+  - x: -620
+    y: -255
+    z: 3
+    font: {family: Arial, size: 10.0, bold: true}
+    w: 163
+    h: 39
+    text: |-
+      Trunks: Native VLAN 99
+      nur VLAN 10, 20, 50, 99
+  - x: -1088
+    y: 67
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 10
+      SW-TAL-2 Gi1/0
+  - x: -828
+    y: 67
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 20
+      SW-TAL-2 Gi1/1
+  - x: -528
+    y: 67
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 10
+      SW-TAL-3 Gi1/0
+  - x: -278
+    y: 67
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 20
+      SW-TAL-3 Gi1/1
+  - x: 302
+    y: -33
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 60
+      SW-BERG Gi1/0
+  - x: 652
+    y: -33
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 121
+    h: 39
+    text: |-
+      DHCP  |  VLAN 70
+      SW-BERG Gi1/1
+  - {x: -300, y: -560, z: 3, text: 'T2:  46.20.19.4/30', font: {family: Arial, size: 9.0, bold: true}, w: 109, h: 22}
+  - {x: -320, y: -640, z: 3, text: 'T1:  46.20.19.0/30', font: {family: Arial, size: 9.0, bold: true}, w: 109, h: 22}
+  - {x: 418, y: -672, z: 3, text: 'T3:  46.20.19.8/30', font: {family: Arial, size: 9.0, bold: true}, w: 109, h: 22}
+  - x: 600
+    y: -600
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 219
+    h: 100
+    text: |-
+      R-BERG  (vorkonfiguriert)
+      Gi0/0.60:  46.20.17.30/27
+      Gi0/0.70:  46.20.17.254/25
+      Gi0/0.99:  46.20.17.38/29  (Native)
+      Gi0/1:  46.20.19.6/30  (T2)
+      Gi0/2:  46.20.19.10/30  (T3)
+  - x: 578
+    y: -345
+    z: 3
+    font: {family: Arial, size: 10.0}
+    w: 192
+    h: 54
+    text: |-
+      SW-BERG  (vorkonfiguriert)
+      SVI VLAN 99:  46.20.17.33/29
+      Gateway:  46.20.17.38
+  - {x: 390, y: -450, z: 3, text: 'Trunk, Native 99', font: {family: Arial, size: 10.0, bold: true}, w: 114, h: 24}
+  - {x: -568, y: -795, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -568, y: -656, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -483, y: -872, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -494, y: -634, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 67, y: -853, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -483, y: -575, z: 3, text: Gi0/3, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 451, y: -560, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 197, y: -835, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 467, y: -612, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 196, y: -873, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -567, y: -529, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -523, y: -442, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -575, y: -334, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -813, y: -209, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -520, y: -331, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -318, y: -212, z: 3, text: Gi0/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -788, y: -143, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -349, y: -171, z: 3, text: Gi0/2, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -601, y: -373, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -929, y: -120, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -789, y: -80, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -378, y: -118, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: -239, y: -80, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 536, y: -480, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 492, y: -372, z: 3, text: Gi0/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 439, y: -261, z: 3, text: Gi1/0, font: {family: Arial, size: 9.0}, w: 38, h: 22}
+  - {x: 590, y: -263, z: 3, text: Gi1/1, font: {family: Arial, size: 9.0}, w: 38, h: 22}

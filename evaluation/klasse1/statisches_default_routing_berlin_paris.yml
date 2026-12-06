@@ -10,15 +10,28 @@
 #   LAN_BERLIN 10.40.8.96/27    R-BERLIN Gi0/1 .126, PC-BERLIN .97
 #   Transfer  192.168.77.8/30   R-BERLIN Gi0/2 .10, R-PARIS Gi0/0 .9
 #   LAN_PARIS 172.20.48.0/21    R-PARIS Gi0/1 172.20.55.254, PC-PARIS 172.20.48.1
+#
+# Musterloesung (Befehle je Geraet): musterloesungen/statisches_default_routing_berlin_paris/
+# Abgeglichen am 12.11.2026: ergibt 100 % (tests/unit/test_musterloesungen.py). Keine Passwoerter in der Angabe.
 name: Statisches_Default_Routing_Berlin_Paris
 topologie: klasse1/statisches_default_routing_berlin_paris
-version: 1
+version: 2
 beschreibung: Statisches und Default-Routing zwischen zwei Standorten und einem Provider
 
 gruppen:
   router: [PROVIDER, R-BERLIN, R-PARIS]
 
 kategorien:
+  - id: grund
+    titel: 1. Grundkonfiguration
+    checks:
+      - {id: hostname, titel: Hostname laut Netzwerkplan, typ: hostname, geraete: '@router', punkte: 0.5,
+         warum: 'Der Hostname zeigt im Prompt, auf welchem Router man arbeitet - mit "Router" sind drei Geräte nicht unterscheidbar.',
+         hinweis: hostname <Name> im globalen Konfigurationsmodus.}
+      - {id: domain_lookup, titel: no ip domain-lookup, typ: config, geraete: '@router', punkte: 0.5,
+         muss: '^no ip domain[- ]lookup', erwartet_text: no ip domain-lookup, voraussetzung: hostname,
+         warum: 'Ohne den Befehl versucht der Router jeden Tippfehler per DNS aufzulösen und blockiert die Konsole.'}
+
   - id: interfaces
     titel: 2. Netzwerkschnittstellen
     checks:

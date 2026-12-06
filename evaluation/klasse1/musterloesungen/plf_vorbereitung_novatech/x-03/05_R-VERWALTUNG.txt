@@ -1,0 +1,32 @@
+! ===== R-VERWALTUNG =====
+enable
+configure terminal
+hostname R-VERWALTUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description zu R-ZENTRALE
+ ip address 172.31.3.41 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN Verwaltung
+ ip address 10.13.3.254 255.255.255.224
+ no shutdown
+ exit
+! Default-Route zu R-ZENTRALE
+ip route 0.0.0.0 0.0.0.0 172.31.3.42
+!
+end
+write memory

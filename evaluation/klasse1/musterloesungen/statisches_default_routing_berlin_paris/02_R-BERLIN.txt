@@ -1,0 +1,29 @@
+! ===== R-BERLIN =====
+enable
+configure terminal
+hostname R-BERLIN
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description ISP-Netz zu PROVIDER
+ ip address 85.12.44.21 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN_BERLIN
+ ip address 10.40.8.126 255.255.255.224
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ description Transfer zu R-PARIS
+ ip address 192.168.77.10 255.255.255.252
+ no shutdown
+ exit
+!
+! Statische Route ins LAN_PARIS (Teil 5)
+ip route 172.20.48.0 255.255.248.0 192.168.77.9
+! Default-Route Richtung PROVIDER (Teil 5)
+ip route 0.0.0.0 0.0.0.0 85.12.44.22
+!
+end
+write memory

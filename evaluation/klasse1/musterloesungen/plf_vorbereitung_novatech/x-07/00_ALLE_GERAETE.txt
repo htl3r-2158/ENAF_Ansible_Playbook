@@ -1,0 +1,290 @@
+! ===== R-PROVIDER =====
+enable
+configure terminal
+hostname R-PROVIDER
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description V-ISP zu R-ZENTRALE
+ ip address 81.217.64.33 255.255.255.240
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description Internet-LAN (DNS, Web)
+ ip address 9.9.9.254 255.255.255.0
+ no shutdown
+ exit
+! Keine Routen in die privaten Netze (laut Angabe)
+!
+end
+write memory
+
+
+! ===== R-ZENTRALE =====
+enable
+configure terminal
+hostname R-ZENTRALE
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description V-ISP zu R-PROVIDER
+ ip address 81.217.64.46 255.255.255.240
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description V-EMP zu R-EMPFANG
+ ip address 172.31.7.34 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ description V-ENT zu R-ENTWICKLUNG
+ ip address 172.31.7.38 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/3
+ description V-VER zu R-VERWALTUNG
+ ip address 172.31.7.42 255.255.255.252
+ no shutdown
+ exit
+! Statische Routen in die drei Abteilungs-LANs
+ip route 10.11.7.0 255.255.255.192 172.31.7.33
+ip route 10.12.7.128 255.255.255.128 172.31.7.37
+ip route 10.13.7.224 255.255.255.224 172.31.7.41
+! Default-Route zum Provider
+ip route 0.0.0.0 0.0.0.0 81.217.64.33
+!
+end
+write memory
+
+
+! ===== R-EMPFANG =====
+enable
+configure terminal
+hostname R-EMPFANG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description zu R-ZENTRALE
+ ip address 172.31.7.33 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN Empfang
+ ip address 10.11.7.62 255.255.255.192
+ no shutdown
+ exit
+! Default-Route zu R-ZENTRALE
+ip route 0.0.0.0 0.0.0.0 172.31.7.34
+!
+end
+write memory
+
+
+! ===== R-ENTWICKLUNG =====
+enable
+configure terminal
+hostname R-ENTWICKLUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description zu R-ZENTRALE
+ ip address 172.31.7.37 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN Entwicklung
+ ip address 10.12.7.254 255.255.255.128
+ no shutdown
+ exit
+! Default-Route zu R-ZENTRALE
+ip route 0.0.0.0 0.0.0.0 172.31.7.38
+!
+end
+write memory
+
+
+! ===== R-VERWALTUNG =====
+enable
+configure terminal
+hostname R-VERWALTUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+!
+interface GigabitEthernet0/0
+ description zu R-ZENTRALE
+ ip address 172.31.7.41 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN Verwaltung
+ ip address 10.13.7.254 255.255.255.224
+ no shutdown
+ exit
+! Default-Route zu R-ZENTRALE
+ip route 0.0.0.0 0.0.0.0 172.31.7.42
+!
+end
+write memory
+
+
+! ===== SW-EMPFANG =====
+enable
+configure terminal
+hostname SW-EMPFANG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 15
+ password cisco
+ login
+ exit
+!
+interface vlan 1
+ ip address 10.11.7.61 255.255.255.192
+ no shutdown
+ exit
+ip default-gateway 10.11.7.62
+!
+end
+write memory
+
+
+! ===== SW-ENTWICKLUNG =====
+enable
+configure terminal
+hostname SW-ENTWICKLUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 15
+ password cisco
+ login
+ exit
+!
+interface vlan 1
+ ip address 10.12.7.253 255.255.255.128
+ no shutdown
+ exit
+ip default-gateway 10.12.7.254
+!
+end
+write memory
+
+
+! ===== SW-VERWALTUNG =====
+enable
+configure terminal
+hostname SW-VERWALTUNG
+no ip domain-lookup
+enable secret class
+service password-encryption
+banner motd #Nur autorisierter Zugriff!#
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 15
+ password cisco
+ login
+ exit
+!
+interface vlan 1
+ ip address 10.13.7.253 255.255.255.224
+ no shutdown
+ exit
+ip default-gateway 10.13.7.254
+!
+end
+write memory
+
+
+# ===== PC-Empfang (VPCS) =====
+ip 10.11.7.1/26 10.11.7.62
+ip dns 9.9.9.9
+save
+
+
+# ===== Laptop-Entwicklung (VPCS) =====
+ip 10.12.7.129/25 10.12.7.254
+ip dns 9.9.9.9
+save
+
+
+# ===== PC-Verwaltung (VPCS) =====
+ip 10.13.7.225/27 10.13.7.254
+ip dns 9.9.9.9
+save
+
+
+# ===== DNS-Server (VPCS) =====
+ip 9.9.9.9/24 9.9.9.254
+save
+
+
+# ===== Webserver (VPCS) =====
+ip 9.9.9.80/24 9.9.9.254
+save

@@ -1,0 +1,93 @@
+! ===== PROVIDER =====
+enable
+configure terminal
+hostname PROVIDER
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description Web-Netz zu WEB
+ ip address 145.30.7.46 255.255.255.248
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description ISP-Netz zu R-BERLIN
+ ip address 85.12.44.22 255.255.255.252
+ no shutdown
+ exit
+!
+! Rueckrouten in die beiden LANs (Teil 6)
+ip route 10.40.8.96 255.255.255.224 85.12.44.21
+ip route 172.20.48.0 255.255.248.0 85.12.44.21
+!
+end
+write memory
+
+
+! ===== R-BERLIN =====
+enable
+configure terminal
+hostname R-BERLIN
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description ISP-Netz zu PROVIDER
+ ip address 85.12.44.21 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN_BERLIN
+ ip address 10.40.8.126 255.255.255.224
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ description Transfer zu R-PARIS
+ ip address 192.168.77.10 255.255.255.252
+ no shutdown
+ exit
+!
+! Statische Route ins LAN_PARIS (Teil 5)
+ip route 172.20.48.0 255.255.248.0 192.168.77.9
+! Default-Route Richtung PROVIDER (Teil 5)
+ip route 0.0.0.0 0.0.0.0 85.12.44.22
+!
+end
+write memory
+
+
+! ===== R-PARIS =====
+enable
+configure terminal
+hostname R-PARIS
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description Transfer zu R-BERLIN
+ ip address 192.168.77.9 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN_PARIS
+ ip address 172.20.55.254 255.255.248.0
+ no shutdown
+ exit
+!
+! Default-Route Richtung R-BERLIN (Teil 5)
+ip route 0.0.0.0 0.0.0.0 192.168.77.10
+!
+end
+write memory
+
+
+# ===== PC-BERLIN (VPCS) =====
+ip 10.40.8.97/27 10.40.8.126
+save
+
+
+# ===== PC-PARIS (VPCS) =====
+ip 172.20.48.1/21 172.20.55.254
+save
+
+
+# ===== WEB (VPCS) =====
+ip 145.30.7.41/29 145.30.7.46
+save

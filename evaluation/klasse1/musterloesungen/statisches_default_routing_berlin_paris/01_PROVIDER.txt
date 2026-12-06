@@ -1,0 +1,23 @@
+! ===== PROVIDER =====
+enable
+configure terminal
+hostname PROVIDER
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description Web-Netz zu WEB
+ ip address 145.30.7.46 255.255.255.248
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description ISP-Netz zu R-BERLIN
+ ip address 85.12.44.22 255.255.255.252
+ no shutdown
+ exit
+!
+! Rueckrouten in die beiden LANs (Teil 6)
+ip route 10.40.8.96 255.255.255.224 85.12.44.21
+ip route 172.20.48.0 255.255.248.0 85.12.44.21
+!
+end
+write memory

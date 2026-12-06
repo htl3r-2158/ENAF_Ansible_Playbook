@@ -1,0 +1,22 @@
+! ===== R-PARIS =====
+enable
+configure terminal
+hostname R-PARIS
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description Transfer zu R-BERLIN
+ ip address 192.168.77.9 255.255.255.252
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description LAN_PARIS
+ ip address 172.20.55.254 255.255.248.0
+ no shutdown
+ exit
+!
+! Default-Route Richtung R-BERLIN (Teil 5)
+ip route 0.0.0.0 0.0.0.0 192.168.77.10
+!
+end
+write memory
